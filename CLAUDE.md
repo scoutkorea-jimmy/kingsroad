@@ -81,7 +81,7 @@
 - 사용자 알림은 `window.BGNJ_TOAST.error()` / `window.BGNJ_CONFIRM()` — `alert` · `confirm` 금지.
 - 옐로우(`--primary`)는 **인터랙션 상태에만, 화면의 5% 이내**. 배경·라벨로 깔지 않는다.
 - 모바일(≤900px)에서 다열 그리드는 1단. 인라인 `gridTemplateColumns` 를 쓰면 클래스도 함께 부여한다.
-- `workers/` 를 바꾸면 배포에 사용자의 `wrangler deploy` 가 필요하다 — 먼저 알린다.
+- `workers/` 를 바꾸면 `node tools/test-worker-security.mjs` 0 실패 뒤 `wrangler deploy`(2026-12-02 지미 승인 범위 안에서는 AI 가 배포). 배포 뒤 운영 curl 재현을 남긴다.
 
 ---
 
@@ -94,6 +94,8 @@ node tools/version-history.mjs # git 커밋 → 관리자 '버전 기록' (손�
 node tools/csp-hashes.mjs      # 인라인 script SHA-256 → CSP meta
 node tools/seo-build.mjs       # 검색·AI 용 정적 페이지 + sitemap/RSS/index.json (★ 빌드 맨 마지막)
 node tools/check-defaults.mjs  # 코드의 DEFAULT_* ↔ 서버 실제값 대조 (네트워크 필요 — 배포 전/서버 데이터 손댄 뒤)
+node tools/test-worker-security.mjs  # Worker 보안 회귀 36개 — 로컬 wrangler dev + 로컬 D1/R2 (workers/ 를 바꿨으면 deploy 전 필수)
+node tools/backup-d1.mjs       # 운영 D1 → 외장 스틱 암호화 백업 (평문은 --plain --out 만)
 bash tools/install-hooks.sh    # pre-commit 훅 재설치
 ```
 
@@ -106,6 +108,7 @@ bash tools/install-hooks.sh    # pre-commit 훅 재설치
 | check-globals | `<window.X/>` 인데 등록 안 된 컴포넌트 | 관리자 한켠 탭 전체가 깨짐 |
 | check-hooks | early return 뒤의 훅 | React #300/#310 75건 |
 | check-patterns | 응답 껍데기 · 세고-나서-넣기 · LIKE 와일드카드 | 게시글 못 찾음 · 오버부킹 · 위험한 DELETE |
+| check-cdn | HTML 의 외부 CDN 스크립트(unpkg·esm.sh 등) | 2026-12-02 보안점검 — CSP script-src 가 CDN 호스트 전체 허용이었음 |
 | **smoke** | **브라우저 코드를 Node 에서 실제로 실행** | **API 는 멀쩡한데 화면만 깨진 사고** |
 
 **배포 순서를 지킬 것** — `version-history` → `csp-hashes` → `build` → `seo-build`.

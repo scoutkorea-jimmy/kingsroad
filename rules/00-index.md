@@ -14,6 +14,7 @@
 | [20-design.md](20-design.md) | 브랜드 무드 · 컬러 v2 · 타이포 · 레이아웃 · 컴포넌트 · 인터랙션 · 접근성 · 디자인 금지 |
 | [30-release.md](30-release.md) | 버전 체계 · 3종 동기 · 캐시버스터 · CSP · Git/배포 · 검증 명령 |
 | [40-security.md](40-security.md) | 권한 모델 · 업로드 폴더 정책 · 시크릿 · rate limit · 오류 표시 4요소 |
+| [45-privacy-inventory.md](45-privacy-inventory.md) | 개인정보 표·컬럼·보관 기간 현황(2026-12-02) — 보관 기간 결정 대기 |
 | [50-workflow.md](50-workflow.md) | 작업 절차 · handoff 운영 · 완료 체크리스트 · 비개발자 설명 · AI 협업 |
 | [60-environment.md](60-environment.md) | 새 PC 셋업 · 훅 설치 · 빌드 복구 · 로컬 미리보기 |
 | [90-file-map.md](90-file-map.md) | 파일 구조 · 라우팅 · **핵심 파일·라인 포인터** |

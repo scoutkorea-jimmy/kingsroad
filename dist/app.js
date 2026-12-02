@@ -389,7 +389,7 @@
 
   // data.js
   window.BGNJ_VERSION = {
-    version: "00.322.000",
+    version: "00.322.001",
     build: "2026.12.02",
     channel: "preview"
   };

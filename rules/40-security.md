@@ -1,5 +1,15 @@
 # 보안 · 권한 규칙
 
+> **2026-12-02 보안점검 이후 기준선** (점검 보고서·계획은 공유 메모리 `failures/claude-2026-12-02-bgnj-security-review.md`, `handoff/ACTIVE-claude-bgnj-security-plan.md`)
+> - 상태 변경 요청(GET/HEAD/OPTIONS 외)은 Worker 진입점 `assertWriteAllowed` 가 Origin(`ALLOWED_ORIGINS`)과 Content-Type(JSON, 업로드만 multipart)을 검사한다. CORS 는 CSRF 를 막지 않는다.
+> - 세션: 쿠키 `SameSite=Lax`(사이트·API 가 같은 사이트), D1 에는 SHA-256 다이제스트만, 응답 본문에 token 없음, 비밀번호 변경·강등·정지 시 회수.
+> - 로그인 제한: 슈퍼관리자 포함 전원, 슈퍼관리자는 IP(/64) 단위. 비밀번호 최소 8자. 관리자 TOTP 선택 등록(`/api/me/totp/*`, `POST /api/auth/login/totp`).
+> - 업로드: Content-Type 은 확장자(`EXT_CONTENT_TYPES`)로만, 응답은 nosniff·비이미지 attachment, SVG 는 관리자 폴더 + 자체 CSP.
+> - 프런트: React·DOMPurify 는 `vendor/`, Tiptap 은 `dist/editor.js`, CSP `script-src 'self'`+해시, `connect-src` 는 api.bgnj.net 만. `tools/check-cdn.mjs` 가 재유입을 막는다.
+> - 옛 `workers.dev` 호스트: 미디어 GET 만 301, 나머지 410(`LEGACY_HOSTS`). 본문 161건의 옛 이미지 URL 치환 후에만 `workers_dev=false`.
+> - Pages 산출물은 `.pages-exclude` 로 내부 문서 제외, `check-deployment.mjs` 가 운영 404 를 확인한다. 백업은 `tools/backup-d1.mjs`(암호화, 외장 스틱).
+> - 검증: `node tools/test-worker-security.mjs`(36개) 0 실패 뒤에만 `wrangler deploy`. 개인정보 현황: [45-privacy-inventory.md](45-privacy-inventory.md).
+
 ---
 
 ## 1. 시크릿

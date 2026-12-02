@@ -8,22 +8,29 @@
 //   읽기 전용이라 운영에 아무 영향을 주지 않는다.
 //
 // 사용법:
-//   node tools/backup-d1.mjs                 → backups/d1-YYYY-MM-DD-HHMM/ 에 저장
-//   node tools/backup-d1.mjs --out <경로>     → 저장 위치 지정
+//   node tools/backup-d1.mjs                 → 외장 스틱에 **암호화**해 저장 (기본, 2026-12-02 —)
+//                                              /Volumes/Slave_Stick/03.BGNJ/backups-d1/d1-YYYY-MM-DD-HHMM.tar.gz.enc
+//   node tools/backup-d1.mjs --plain --out <경로>   → 옛 방식(평문 JSON 폴더). 임시 확인용으로만, 끝나면 지울 것
 //   node tools/backup-d1.mjs --tables posts,comments   → 일부 테이블만
 //
-// 전제: workers/ 에서 wrangler 로그인이 되어 있어야 한다 (npx wrangler whoami 로 확인).
-// 결과물에는 회원 이메일·비밀번호 해시가 포함된다 — git 에 커밋하지 말 것.
-// (backups/ 는 .gitignore 에 등록해 두었다.)
+// 암호: 로그인 키체인 항목 `bgnj-d1-backup` (security find-generic-password -s bgnj-d1-backup -w).
+// 복원: security find-generic-password -s bgnj-d1-backup -w | \
+//         openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass stdin -in <파일.enc> | tar -xzf - -C <빈 폴더>
+// 왜 암호화인가 — 결과물에 회원 이메일·전화·주소·비밀번호 해시가 있다. 2026-12-02 보안점검(발견 13)까지 Desktop 에 평문으로 쌓여 있었다.
+//
+// 전제: workers/ 에서 wrangler 로그인이 되어 있어야 한다 (npx wrangler whoami 로 확인). 스틱이 없으면 실패하고 아무것도 남기지 않는다.
 
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync, mkdtempSync, rmSync, existsSync, appendFileSync, statSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const WORKERS = join(ROOT, 'workers');
 const DB = 'banginoja-db';
+const ENC_DIR = '/Volumes/Slave_Stick/03.BGNJ/backups-d1';
+const KEYCHAIN_SERVICE = 'bgnj-d1-backup';
 
 const argOf = (name) => {
   const i = process.argv.indexOf(name);
@@ -51,10 +58,19 @@ const stamp = () => {
 };
 
 const main = () => {
-  const outDir = argOf('--out') || join(ROOT, 'backups', `d1-${stamp()}`);
+  const plain = process.argv.includes('--plain');
+  const tag = `d1-${stamp()}`;
+  if (plain && !argOf('--out')) { console.error('--plain 에는 --out <경로> 가 필요합니다(평문은 저장소 안에 두지 않는다).'); process.exit(2); }
+  if (!plain && !existsSync(ENC_DIR)) { console.error(`암호화 백업 폴더가 없습니다: ${ENC_DIR} — 스틱을 꽂았는지 확인하세요.`); process.exit(2); }
+  let pass = '';
+  if (!plain) {
+    try { pass = execFileSync('security', ['find-generic-password', '-s', KEYCHAIN_SERVICE, '-w'], { encoding: 'utf8' }).trim(); }
+    catch { console.error(`키체인 항목 ${KEYCHAIN_SERVICE} 을 읽지 못했습니다.`); process.exit(2); }
+  }
+  const outDir = plain ? argOf('--out') : join(mkdtempSync(join(tmpdir(), 'bgnj-d1-')), tag);
   const only = (argOf('--tables') || '').split(',').map((s) => s.trim()).filter(Boolean);
 
-  console.error(`[backup-d1] ${DB} (remote) → ${outDir}`);
+  console.error(`[backup-d1] ${DB} (remote) → ${plain ? outDir : ENC_DIR + '/' + tag + '.tar.gz.enc'}`);
 
   let tables = query("SELECT name FROM sqlite_master WHERE type='table' ORDER BY name;")
     .map((r) => r.name)
@@ -85,7 +101,21 @@ const main = () => {
 
   writeFileSync(join(outDir, '_manifest.json'), JSON.stringify(manifest, null, 2) + '\n');
 
-  console.error(`\n${failed ? '⚠' : '✅'} ${tables.length - failed}/${tables.length} 테이블 · 총 ${total} 행 → ${outDir}`);
+  let where = outDir;
+  if (!plain) {
+    // tar+gzip → AES-256-CBC(PBKDF2 20만회). 암호는 환경변수로만 넘긴다(인자로 주면 ps 에 보인다; stdin 은 tar 스트림이 쓴다). 임시 평문은 항상 지운다.
+    const enc = join(ENC_DIR, `${tag}.tar.gz.enc`);
+    try {
+      execFileSync('sh', ['-c', `tar -czf - -C "${dirname(outDir)}" "${tag}" | openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass env:BGNJ_BACKUP_PASS -out "${enc}"`],
+        { env: { ...process.env, BGNJ_BACKUP_PASS: pass }, stdio: ['ignore', 'ignore', 'inherit'] });
+      const sha = execFileSync('shasum', ['-a', '256', enc], { encoding: 'utf8' }).slice(0, 64);
+      appendFileSync(join(ENC_DIR, 'MANIFEST.tsv'), `${new Date().toISOString()}\t${sha}\t${tables.length - failed} tables ${total} rows\t${statSync(enc).size} bytes\n`);
+      where = `${enc} (sha256 ${sha.slice(0, 12)}…)`;
+    } finally {
+      rmSync(dirname(outDir), { recursive: true, force: true });
+    }
+  }
+  console.error(`\n${failed ? '⚠' : '✅'} ${tables.length - failed}/${tables.length} 테이블 · 총 ${total} 행 → ${where}`);
   if (failed) {
     console.error('실패한 테이블이 있습니다 — _manifest.json 의 error 를 확인하세요.');
     process.exit(1);

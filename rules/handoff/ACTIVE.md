@@ -1,4 +1,19 @@
-# ACTIVE — HEIC 자동 변환 및 오류 예방 (v00.317.001)
+# ACTIVE — 보안 강화 (2026-12-02, v00.320.002 → v00.322.001)
+
+## 현재 사용자 지시
+
+> BGNJ 사이트 보안점검 → 보안계획 → "모두 다 하나하나 진행해" (지미 승인: 커밋·push·wrangler deploy 포함, 개입 최소화).
+
+- 정본 기록: 공유 메모리 `handoff/ACTIVE-claude-bgnj-security-plan.md`(단계 A~E, 진행 기록·결정), 점검 보고서 `failures/claude-2026-12-02-bgnj-security-review.md`.
+- 완료: A(Pages HTTPS 강제·Dependabot) · B(Worker: CSRF Origin/Content-Type, 로그인 제한, 업로드 타입, 감사 관리자 한정, 세션 회수) · C1(Pages 내부 문서 제외) · C2(자체 호스팅·CSP self) · D(세션 해시, Lax, workers.dev 301/410, TOTP 선택, 8자) · E(암호화 백업·복원 리허설, 개인정보 현황표).
+- 보류: C3 Cloudflare 프록시·보안 헤더·WAF — 지미의 Zone API 토큰(`~/.config/bgnj/cf-zone.env`) 대기.
+- 남은 결정(지미): workers.dev 본문 URL 161건 치환, 개인정보 보관 기간(45-privacy-inventory), 관리자 TOTP 등록(선택).
+- 2027-01-02 이후: 세션 평문 조회 경로·Authorization Bearer 읽기 제거(1커밋).
+- 운영 확인(2026-12-02): evil origin POST 403, localhost origin 거부, 미디어 nosniff, http→301, 내부 문서 404, CSP self, workers.dev 미디어 301/API 410, 7자 가입 400, TOTP 엔드포인트 응답.
+
+---
+
+# (이전) ACTIVE — HEIC 자동 변환 및 오류 예방 (v00.317.001)
 
 ## 현재 사용자 지시
 
