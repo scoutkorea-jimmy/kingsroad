@@ -2,6 +2,7 @@
   "name": "banginoja-workers",
   "version": "1.0.0",
   "private": true,
+  "type": "module",
   "description": "Cloudflare Worker (banginoja-api). Wrangler 만 dev 의존성으로. wrangler deploy 는 사용자 직접 실행.",
   "scripts": {
     "deploy": "wrangler deploy",

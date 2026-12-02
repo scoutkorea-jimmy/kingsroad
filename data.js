@@ -2,7 +2,7 @@
 
 // === 사이트 버전 (수정 시 footer에 노출) ===
 window.BGNJ_VERSION = {
-  version: "00.321.003",
+  version: "00.322.000",
   build: "2026.12.02",
   channel: "preview",
 };

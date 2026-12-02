@@ -1,3 +1,4 @@
+import { matchingTotpStep, newTotpSecret, otpauthUri } from "./totp.js";
 // 뱅기노자 백엔드 Worker — Cloudflare Workers + D1 + R2.
 // 모든 공개 엔드포인트는 /api/* 아래.
 //
@@ -514,6 +515,24 @@ const handleAuthLogin = async (req, env) => {
     gradeId = 'admin';
   }
 
+  // 2026-12-02 D4 — TOTP 를 등록한 관리자는 비밀번호 뒤 6자리 코드가 더 필요하다. 세션은 코드 확인 뒤에 만든다.
+  if (isAdmin) {
+    const t = await env.DB.prepare("SELECT totp_secret FROM users WHERE id = ?").bind(row.id).first().catch(() => null);
+    const secret = String(t?.totp_secret || "");
+    if (secret && !secret.startsWith("pending:")) {
+      const pending = newSessionToken();
+      await env.DB.prepare("INSERT INTO totp_pending (token, user_id, expires_at) VALUES (?, ?, ?)")
+        .bind(await sessionDigest(pending), row.id, Date.now() + TOTP_PENDING_MS).run();
+      return { totpRequired: true, pending };
+    }
+  }
+  return finishLogin(env, row, isAdmin, gradeId);
+};
+
+const TOTP_PENDING_MS = 5 * 60 * 1000;
+
+// 세션 발급 — 비밀번호 로그인과 TOTP 2단계가 같이 쓴다.
+const finishLogin = async (env, row, isAdmin, gradeId) => {
   const token = newSessionToken();
   const ttl = Number(env.SESSION_TTL_SECONDS || 2592000);
   await env.DB.prepare(
@@ -534,6 +553,87 @@ const handleAuthLogin = async (req, env) => {
   }
 
   return { token, ttl, user: { id: row.id, email: row.email, name: row.name, isAdmin, gradeId } };
+};
+
+// 2단계: pending(5분) + 6자리 코드. 같은 스텝은 한 번만(totp_last_step 을 원자적으로 올린다).
+const handleAuthLoginTotp = async (req, env) => {
+  const body = await req.json().catch(() => ({}));
+  const pending = String(body.pending || "");
+  const code = String(body.code || "");
+  if (!pending) throw new HttpError(400, "인증 정보가 없습니다. 다시 로그인해 주세요.");
+  const pDigest = await sessionDigest(pending);
+  const p = await env.DB.prepare("SELECT user_id, expires_at FROM totp_pending WHERE token = ?").bind(pDigest).first();
+  if (!p || Number(p.expires_at) < Date.now()) {
+    if (p) await env.DB.prepare("DELETE FROM totp_pending WHERE token = ?").bind(pDigest).run();
+    throw new HttpError(401, "인증 시간이 지났습니다. 다시 로그인해 주세요.");
+  }
+  const row = await env.DB.prepare(
+    "SELECT id, email, name, is_admin, grade_id, totp_secret, totp_last_step, suspended FROM users WHERE id = ?"
+  ).bind(p.user_id).first();
+  if (!row || row.suspended) throw new HttpError(403, "로그인할 수 없는 계정입니다.");
+  const step = await matchingTotpStep(String(row.totp_secret || ""), code, Math.floor(Date.now() / 1000));
+  if (step === null) throw new HttpError(401, "인증 코드가 올바르지 않습니다.");
+  const claim = await env.DB.prepare(
+    "UPDATE users SET totp_last_step = ? WHERE id = ? AND (totp_last_step IS NULL OR totp_last_step < ?)"
+  ).bind(step, row.id, step).run();
+  if (!(claim?.meta?.changes > 0)) throw new HttpError(401, "이미 사용한 인증 코드입니다. 다음 코드를 입력해 주세요.");
+  await env.DB.prepare("DELETE FROM totp_pending WHERE token = ? OR expires_at < ?").bind(pDigest, Date.now()).run();
+  const isAdmin = !!row.is_admin || isSuperAdminEmail(row.email, env);
+  const gradeId = isAdmin && isSuperAdminEmail(row.email, env) ? 'admin' : row.grade_id;
+  return finishLogin(env, row, isAdmin, gradeId);
+};
+
+const verifyOwnPassword = async (env, userId, password) => {
+  const row = await env.DB.prepare("SELECT password_hash, password_salt FROM users WHERE id = ?").bind(userId).first();
+  if (!row || !(await verifyPassword(String(password || ""), row.password_hash, row.password_salt))) {
+    throw new HttpError(401, "비밀번호가 일치하지 않습니다.");
+  }
+};
+
+// 등록 1단계: 비밀번호 재확인 → 'pending:' 비밀 발급(아직 미활성). 2단계 confirm 에서 코드가 맞으면 활성.
+const handleTotpSetup = async (req, env) => {
+  const user = await requireAdmin(req, env);
+  const body = await req.json().catch(() => ({}));
+  await verifyOwnPassword(env, user.id, body.password);
+  const secret = newTotpSecret();
+  await env.DB.prepare("UPDATE users SET totp_secret = ? WHERE id = ?").bind("pending:" + secret, user.id).run();
+  return { secret, otpauth: otpauthUri(user.email, secret) };
+};
+
+const handleTotpConfirm = async (req, env) => {
+  const user = await requireAdmin(req, env);
+  const body = await req.json().catch(() => ({}));
+  const row = await env.DB.prepare("SELECT totp_secret FROM users WHERE id = ?").bind(user.id).first();
+  const stored = String(row?.totp_secret || "");
+  if (!stored.startsWith("pending:")) throw new HttpError(400, "먼저 등록을 시작해 주세요.");
+  const secret = stored.slice("pending:".length);
+  const step = await matchingTotpStep(secret, String(body.code || ""), Math.floor(Date.now() / 1000));
+  if (step === null) throw new HttpError(401, "인증 코드가 올바르지 않습니다. 앱의 시간을 확인해 주세요.");
+  await env.DB.prepare("UPDATE users SET totp_secret = ?, totp_last_step = ? WHERE id = ?").bind(secret, step, user.id).run();
+  await auditWrite(env, user.email || user.id, "auth.totp_enabled", user.id, null, clientIp(req));
+  return { ok: true };
+};
+
+const handleTotpDisable = async (req, env) => {
+  const user = await requireAdmin(req, env);
+  const body = await req.json().catch(() => ({}));
+  await verifyOwnPassword(env, user.id, body.password);
+  const row = await env.DB.prepare("SELECT totp_secret FROM users WHERE id = ?").bind(user.id).first();
+  const stored = String(row?.totp_secret || "");
+  if (stored && !stored.startsWith("pending:")) {
+    const step = await matchingTotpStep(stored, String(body.code || ""), Math.floor(Date.now() / 1000));
+    if (step === null) throw new HttpError(401, "인증 코드가 올바르지 않습니다.");
+  }
+  await env.DB.prepare("UPDATE users SET totp_secret = NULL, totp_last_step = NULL WHERE id = ?").bind(user.id).run();
+  await auditWrite(env, user.email || user.id, "auth.totp_disabled", user.id, null, clientIp(req));
+  return { ok: true };
+};
+
+const handleTotpStatus = async (req, env) => {
+  const user = await requireUser(req, env);
+  const row = await env.DB.prepare("SELECT totp_secret FROM users WHERE id = ?").bind(user.id).first().catch(() => null);
+  const stored = String(row?.totp_secret || "");
+  return { enabled: !!stored && !stored.startsWith("pending:"), pending: stored.startsWith("pending:") };
 };
 
 const handleAuthLogout = async (req, env) => {
@@ -3900,8 +4000,17 @@ const route = async (req, env) => {
     let resp = json({ user: data.user, ttl: data.ttl }); // 2026-12-02: token 은 쿠키로만 (발견 6)
     return setSessionCookie(resp, data.token, data.ttl);
   }
+  if (req.method === "POST" && p === "/api/auth/login/totp") {
+    const data = await handleAuthLoginTotp(req, env);
+    return setSessionCookie(json({ user: data.user, ttl: data.ttl }), data.token, data.ttl);
+  }
+  if (req.method === "GET" && p === "/api/me/totp") return json(await handleTotpStatus(req, env));
+  if (req.method === "POST" && p === "/api/me/totp/setup") return json(await handleTotpSetup(req, env));
+  if (req.method === "POST" && p === "/api/me/totp/confirm") return json(await handleTotpConfirm(req, env));
+  if (req.method === "DELETE" && p === "/api/me/totp") return json(await handleTotpDisable(req, env));
   if (req.method === "POST" && p === "/api/auth/login") {
     const data = await handleAuthLogin(req, env);
+    if (data.totpRequired) return json({ totpRequired: true, pending: data.pending });
     let resp = json({ user: data.user, ttl: data.ttl }); // 2026-12-02: token 은 쿠키로만 (발견 6)
     return setSessionCookie(resp, data.token, data.ttl);
   }

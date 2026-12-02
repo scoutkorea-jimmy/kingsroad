@@ -453,7 +453,7 @@ CREATE TABLE IF NOT EXISTS users (
   profile_json TEXT,
   consents_json TEXT,
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-, suspended INTEGER NOT NULL DEFAULT 0, suspended_reason TEXT, suspended_at TEXT);
+, suspended INTEGER NOT NULL DEFAULT 0, suspended_reason TEXT, suspended_at TEXT, totp_secret TEXT, totp_last_step INTEGER);
 CREATE INDEX IF NOT EXISTS idx_audit_ts ON audit_log(ts DESC);
 CREATE INDEX IF NOT EXISTS idx_columns_status ON user_columns(status);
 CREATE INDEX IF NOT EXISTS idx_comment_likes_comment ON comment_likes(comment_id);
@@ -490,3 +490,10 @@ CREATE INDEX IF NOT EXISTS idx_tourres_tour ON tour_reservations(tour_id);
 CREATE INDEX IF NOT EXISTS idx_tourres_user ON tour_reservations(user_id);
 CREATE INDEX IF NOT EXISTS idx_tourrev_tour ON tour_reviews(tour_id);
 CREATE INDEX IF NOT EXISTS idx_users_email ON users(email);
+
+-- v16 (2026-12-02) 관리자 TOTP
+CREATE TABLE IF NOT EXISTS totp_pending (
+  token TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL,
+  expires_at INTEGER NOT NULL
+);

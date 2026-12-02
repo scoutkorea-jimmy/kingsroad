@@ -11,6 +11,7 @@
 // 전제: workers/ 에 npm ci (wrangler ^4.124). 로컬 상태(.wrangler/state)는 매번 지우고 다시 만든다.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
+import { matchingTotpStep } from '../workers/src/totp.js';
 import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -334,6 +335,69 @@ test('legacy_host_api_410', async () => {
   assert.equal(res.status, 410);
   const post = await api('POST', '/api/auth/login', { body: { email: 'a@b.c', password: 'x' }, base: LEGACY });
   assert.equal(post.status, 410);
+});
+
+// D4 — 관리자 TOTP(선택 등록). 미등록 관리자는 지금처럼 로그인. 등록하면 비밀번호 뒤 6자리 코드가 필요하고 같은 스텝은 재사용 불가.
+const totpCode = async (secret, offsetSec = 0) => {
+  // 현재 스텝의 코드를 만든다 — 모듈의 hotp 는 비공개라 matchingTotpStep 로 역탐색 대신 직접 계산한다.
+  const { createHmac } = await import('node:crypto');
+  const b32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'; let bits = '';
+  for (const c of secret) bits += b32.indexOf(c).toString(2).padStart(5, '0');
+  const key = Buffer.from(bits.match(/.{8}/g).map((b) => parseInt(b, 2)));
+  const step = Math.floor((Date.now() / 1000 + offsetSec) / 30);
+  const buf = Buffer.alloc(8); buf.writeUInt32BE(Math.floor(step / 0x100000000), 0); buf.writeUInt32BE(step >>> 0, 4);
+  const h = createHmac('sha1', key).update(buf).digest(); const o = h[19] & 0xf;
+  const code = (((h[o] & 0x7f) << 24) | (h[o + 1] << 16) | (h[o + 2] << 8) | h[o + 3]) % 1000000;
+  return String(code).padStart(6, '0');
+};
+const enrollTotp = async (cookie, password) => {
+  const setup = await api('POST', '/api/me/totp/setup', { body: { password }, cookie });
+  assert.equal(setup.status, 200, await setup.clone().text());
+  const { secret, otpauth } = await setup.json();
+  assert.match(otpauth, /^otpauth:\/\/totp\/BGNJ:/);
+  const confirm = await api('POST', '/api/me/totp/confirm', { body: { code: await totpCode(secret) }, cookie });
+  assert.equal(confirm.status, 200, await confirm.clone().text());
+  return secret;
+};
+test('totp_setup_requires_admin', async () => {
+  const { cookie, password } = await signup();
+  assert.equal((await api('POST', '/api/me/totp/setup', { body: { password }, cookie })).status, 403);
+});
+test('totp_unenrolled_admin_logs_in_directly', async () => {
+  const { email, password } = await signup(); makeAdmin(email);
+  const res = await login(email, password);
+  assert.equal(res.status, 200); assert.ok(cookieOf(res)); assert.equal((await res.json()).totpRequired, undefined);
+});
+test('totp_login_requires_code_after_enroll', async () => {
+  const { cookie, email, password } = await signup(); makeAdmin(email);
+  const secret = await enrollTotp(cookie, password);
+  const first = await login(email, password);
+  assert.equal(first.status, 200); assert.equal(cookieOf(first), null, 'no session before code');
+  const j = await first.json(); assert.equal(j.totpRequired, true); assert.ok(j.pending);
+  const bad = await api('POST', '/api/auth/login/totp', { body: { pending: j.pending, code: '000000' } });
+  assert.equal(bad.status, 401);
+  // confirm 이 현재 스텝을 소비했으므로 다음 스텝(+30초, 허용 창 안) 코드를 쓴다.
+  const ok = await api('POST', '/api/auth/login/totp', { body: { pending: j.pending, code: await totpCode(secret, 30) } });
+  assert.equal(ok.status, 200, await ok.clone().text()); assert.ok(cookieOf(ok), 'session after code');
+  assert.ok(await meUser(cookieOf(ok)));
+});
+test('totp_step_reuse_rejected', async () => {
+  const { cookie, email, password } = await signup(); makeAdmin(email);
+  const secret = await enrollTotp(cookie, password);
+  const code = await totpCode(secret, 60); // 다음다음 스텝 코드 → 아직 안 쓴 스텝. 허용 창(±1) 안이 되게 +60 이 아니라 +30 을 쓴다.
+  const c30 = await totpCode(secret, 30);
+  const p1 = (await (await login(email, password)).json()).pending;
+  assert.equal((await api('POST', '/api/auth/login/totp', { body: { pending: p1, code: c30 } })).status, 200);
+  const p2 = (await (await login(email, password)).json()).pending;
+  assert.equal((await api('POST', '/api/auth/login/totp', { body: { pending: p2, code: c30 } })).status, 401, 'same step twice');
+  void code;
+});
+test('totp_disable_restores_direct_login', async () => {
+  const { cookie, email, password } = await signup(); makeAdmin(email);
+  const secret = await enrollTotp(cookie, password);
+  const off = await api('DELETE', '/api/me/totp', { body: { password, code: await totpCode(secret) }, cookie });
+  assert.equal(off.status, 200, await off.clone().text());
+  const res = await login(email, password); assert.ok(cookieOf(res));
 });
 
 // ── 실행 ─────────────────────────────────────────────────────────────────────
