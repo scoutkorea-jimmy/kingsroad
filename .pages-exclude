@@ -1,0 +1,22 @@
+# GitHub Pages 산출물에서 뺄 것 — 2026-12-02 보안점검 발견 10 (내부 문서·Worker 소스가 운영 URL 에서 200 이었다).
+# 사이트가 실제로 읽는 것(HTML·dist·assets·styles·pages/components/src·json·xml·txt)은 그대로 둔다.
+.git
+.github
+.claude
+.impeccable
+.superpowers
+.gitignore
+.env.example
+.pages-exclude
+rules
+workers
+tools
+docs
+design
+backups
+node_modules
+CLAUDE.md
+AGENTS.md
+PROJECT_CONTEXT.md
+ROADMAP.md
+README.md

@@ -62,10 +62,16 @@ jobs:
           source=$(gh api "repos/${{ github.repository }}/pages" --jq .build_type)
           test "$source" = workflow || { echo "Pages Source를 GitHub Actions로 설정하세요. 브랜치 배포는 빌드 산출물을 누락시킵니다."; exit 1; }
 
+      - name: Stage site (internal files excluded)
+        run: |
+          rsync -a --delete --exclude-from=.pages-exclude ./ _site/
+          test -f _site/index.html && test -f _site/dist/app.js && test -f _site/dist/heic.js || { echo "_site 산출물 누락 — 배포 중단"; exit 1; }
+          test ! -e _site/workers && test ! -e _site/rules || { echo "내부 파일이 산출물에 남아 있음 — 배포 중단"; exit 1; }
+
       - name: Upload static site
         uses: actions/upload-pages-artifact@v3
         with:
-          path: .
+          path: _site
 
       - name: Deploy to GitHub Pages
         id: deployment
