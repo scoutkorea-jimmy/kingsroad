@@ -408,8 +408,8 @@
 
   // data.js
   window.BGNJ_VERSION = {
-    version: "00.320.001",
-    build: "2026.10.06",
+    version: "00.320.003",
+    build: "2026.12.02",
     channel: "preview"
   };
   try {

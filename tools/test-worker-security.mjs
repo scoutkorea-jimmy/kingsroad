@@ -169,6 +169,22 @@ test('cors_localhost_allowed_with_flag', async () => {
   assert.equal(res.headers.get('access-control-allow-origin'), 'http://localhost:3000');
 });
 
+// B3 — 슈퍼관리자 로그인 제한(발견 2). 면제 대신 **IP 단위**로만 센다(원격 공격자가 이메일만으로 지미를 잠그지 못하게).
+const failLogin = (email, ip) => login(email, 'wrong-password-x', { 'CF-Connecting-IP': ip });
+test('superadmin_6th_fail_same_ip_429', async () => {
+  await signup(SUPER_ADMIN, 'rootpw123456');
+  for (let i = 0; i < 5; i++) assert.equal((await failLogin(SUPER_ADMIN, '203.0.113.7')).status, 401);
+  assert.equal((await failLogin(SUPER_ADMIN, '203.0.113.7')).status, 429);
+});
+test('superadmin_other_ip_not_locked', async () => {
+  assert.equal((await failLogin(SUPER_ADMIN, '10.9.9.9')).status, 401);
+});
+test('ipv6_bucket_64', async () => {
+  // 이메일을 매번 바꿔 IP 조건만 남긴다 — 같은 /64 의 서로 다른 주소 5회 → 6회째 429 여야 /64 묶음이 증명된다.
+  for (let i = 0; i < 5; i++) assert.equal((await failLogin(`v6-${i}@test.local`, `2001:db8:1:2:aaaa::${i + 1}`)).status, 401);
+  assert.equal((await failLogin('v6-x@test.local', '2001:db8:1:2:bbbb::9')).status, 429);
+});
+
 // ── 실행 ─────────────────────────────────────────────────────────────────────
 await startDev(PORT, { ALLOWED_ORIGINS: ORIGIN, SUPER_ADMIN_EMAILS: SUPER_ADMIN, ADMIN_BOOTSTRAP_EMAIL: 'admin@admin.admin' });
 let failed = 0, ran = 0;

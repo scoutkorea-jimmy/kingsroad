@@ -332,31 +332,34 @@ const RATE_MAX_FAILS = 5;
 const RATE_GC_MS = 24 * 3600 * 1000;
 
 const clientIp = (req) => {
-  return req.headers.get('CF-Connecting-IP')
-      || req.headers.get('X-Forwarded-For')?.split(',')[0]?.trim()
-      || '';
+  // Cloudflare 가 항상 CF-Connecting-IP 를 넣는다. X-Forwarded-For 는 클라이언트가 위조할 수 있어 읽지 않는다.
+  // IPv6 는 /64 로 묶는다 — 한 사용자가 수천 개 주소를 공짜로 돌릴 수 있기 때문(2026-12-02 보안점검).
+  const ip = (req.headers.get('CF-Connecting-IP') || '').trim();
+  if (!ip.includes(':')) return ip;
+  const full = ip.includes('::') ? (() => {
+    const [head, tail] = ip.split('::');
+    const h = head ? head.split(':') : [], t = tail ? tail.split(':') : [];
+    return [...h, ...Array(8 - h.length - t.length).fill('0'), ...t];
+  })() : ip.split(':');
+  return full.slice(0, 4).join(':') + '::/64';
 };
 
 const checkRateLimit = async (env, email, ip) => {
-  // v00.116 — 슈퍼 관리자 / bootstrap admin 이메일은 throttle 제외 (운영 위험 차단).
-  // 일반 admin (DB is_admin=1) 은 비밀번호 검증 후에만 admin 으로 인식되므로 throttle 시점엔 모름 — 이메일 매칭만 사용.
-  if (isSuperAdminEmail(email, env)) return;
+  // v00.116 은 슈퍼 관리자 / bootstrap 이메일을 throttle 에서 **면제**했다 → 최고 권한 계정만 무제한 추측 가능(2026-12-02 발견 2).
+  // 지금은 그 이메일도 센다. 다만 이메일 조건을 빼고 **IP 단위로만** 세어, 원격 공격자가 이메일만으로 운영자를 잠그지 못하게 한다.
   const bootstrap = String(env.ADMIN_BOOTSTRAP_EMAIL || '').trim().toLowerCase();
-  if (bootstrap && email === bootstrap) return;
+  const ipOnly = isSuperAdminEmail(email, env) || (bootstrap && email === bootstrap);
+  const where = ipOnly ? `ok = 0 AND attempted_at > ? AND ip = ?` : `ok = 0 AND attempted_at > ? AND (email = ? OR ip = ?)`;
+  const binds = ipOnly ? [ip || '-'] : [email || '', ip || ''];
   // login_attempts 테이블 부재 시 (schema-v4 미적용) 통과 — graceful degradation.
   try {
     const since = Date.now() - RATE_WINDOW_MS;
-    const row = await env.DB.prepare(
-      `SELECT COUNT(*) AS c FROM login_attempts
-       WHERE ok = 0 AND attempted_at > ? AND (email = ? OR ip = ?)`
-    ).bind(since, email || '', ip || '').first();
+    // bgnj-lint-ignore-next-line — 정원·중복 판정이 아니라 시도 횟수 문턱이다. 동시 요청이 같은 수를 봐도 한두 번 더 시도될 뿐 잠금은 다음 요청에서 걸린다.
+    const row = await env.DB.prepare(`SELECT COUNT(*) AS c FROM login_attempts WHERE ${where}`).bind(since, ...binds).first();
     const fails = Number(row?.c || 0);
     if (fails >= RATE_MAX_FAILS) {
       // 가장 오래된 실패 시점 + window = 잠금 해제 시점.
-      const oldest = await env.DB.prepare(
-        `SELECT MIN(attempted_at) AS t FROM login_attempts
-         WHERE ok = 0 AND attempted_at > ? AND (email = ? OR ip = ?)`
-      ).bind(since, email || '', ip || '').first();
+      const oldest = await env.DB.prepare(`SELECT MIN(attempted_at) AS t FROM login_attempts WHERE ${where}`).bind(since, ...binds).first();
       const unlockAt = Number(oldest?.t || Date.now()) + RATE_WINDOW_MS;
       const remainSec = Math.max(60, Math.ceil((unlockAt - Date.now()) / 1000));
       throw new HttpError(429, `너무 많은 시도. ${Math.ceil(remainSec / 60)}분 뒤 다시 시도해 주세요.`);
