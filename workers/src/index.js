@@ -3048,13 +3048,15 @@ const handleErrorLogClear = async (req, env) => {
 
 // ── 감사 로그 ──
 const handleAuditCreate = async (req, env) => {
-  const user = await requireUser(req, env);
+  // 2026-12-02 — 두 가지를 고쳤다. ① 로그인 회원 누구나 임의 action 을 기록할 수 있었다(발견 8) → 관리자만.
+  //   ② `id` 에 문자열을 넣어 INTEGER PRIMARY KEY 와 datatype mismatch → 이 경로는 줄곧 500 이었고 프런트가 삼켰다.
+  //   즉 관리자 화면의 BGNJ_AUDIT.log 는 서버에 한 번도 남지 않았다. 이제 auditWrite 로 다른 기록과 같은 모양으로 남긴다.
+  const user = await requireAdmin(req, env);
   const body = await req.json().catch(() => ({}));
-  const id = randomId("aud");
-  await env.DB.prepare(
-    `INSERT INTO audit_log (id, action, target, details_json, actor) VALUES (?, ?, ?, ?, ?)`
-  ).bind(id, body.action || "", body.target || "", JSON.stringify(body.details || {}), user.id).run();
-  return { id };
+  const action = String(body.action || "").trim().slice(0, 80);
+  if (!action) throw new HttpError(400, "action 이 필요합니다.");
+  await auditWrite(env, user.id, action, String(body.target || "").slice(0, 200), body.details || null, clientIp(req));
+  return { ok: true };
 };
 
 // ============================================================================

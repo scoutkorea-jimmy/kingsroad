@@ -235,6 +235,18 @@ test('media_get_headers_force_by_ext', async () => {
   assert.equal(res.headers.get('content-type'), 'image/png');
 });
 
+// B5 — 감사 기록 작성은 관리자만(발견 8). 회원 화면의 BGNJ_AUDIT.log 는 서버 auditWrite 가 이미 대신한다.
+test('audit_create_member_403', async () => {
+  const { cookie } = await signup();
+  const res = await api('POST', '/api/admin/audit', { body: { action: 'fake', target: 'x' }, cookie });
+  assert.equal(res.status, 403);
+});
+test('audit_create_admin_201', async () => {
+  const { cookie, email } = await signup(); makeAdmin(email);
+  const res = await api('POST', '/api/admin/audit', { body: { action: 'test', target: 'x' }, cookie });
+  assert.equal(res.status, 201);
+});
+
 // ── 실행 ─────────────────────────────────────────────────────────────────────
 await startDev(PORT, { ALLOWED_ORIGINS: ORIGIN, SUPER_ADMIN_EMAILS: SUPER_ADMIN, ADMIN_BOOTSTRAP_EMAIL: 'admin@admin.admin' });
 let failed = 0, ran = 0;

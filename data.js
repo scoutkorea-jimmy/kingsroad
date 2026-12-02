@@ -2,7 +2,7 @@
 
 // === 사이트 버전 (수정 시 footer에 노출) ===
 window.BGNJ_VERSION = {
-  version: "00.320.004",
+  version: "00.320.005",
   build: "2026.12.02",
   channel: "preview",
 };
@@ -3385,9 +3385,9 @@ window.BGNJ_AUDIT = {
       ts: new Date().toISOString(),
     };
     this._cache = [entry, ...this._cache].slice(0, 500);
-    // 서버에 비동기 전송. 실패해도 UI 흐름은 막지 않음(레벨 낮은 작업).
+    // 서버에 비동기 전송 — 관리자만(2026-12-02, 서버가 403). 회원 행동은 서버가 auditWrite 로 직접 남긴다.
     try {
-      window.BGNJ_API.admin.audit.create({ action: entry.action, target: entry.target, details: entry.details })
+      if (window.BGNJ_AUTH?._readCache?.()?.isAdmin) window.BGNJ_API.admin.audit.create({ action: entry.action, target: entry.target, details: entry.details })
         .catch(() => {});
     } catch (e) { console.warn("[BGNJ] 서버 조회 실패 — 기존 캐시 유지:", e?.message || e); }
     return entry;
