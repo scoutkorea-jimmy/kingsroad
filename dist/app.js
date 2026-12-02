@@ -18,23 +18,10 @@
       }
       return err;
     };
-    const TOKEN_KEY = "bgnj_session_token";
-    const readToken = () => {
-      try {
-        return localStorage.getItem(TOKEN_KEY) || "";
-      } catch (_e) {
-        console.warn("[bgnj] \uC800\uC7A5\uC18C \uC77D\uAE30 \u2014 \uD1A0\uD070 \uC5C6\uC774 \uC9C4\uD589 (api.js)", _e);
-        return "";
-      }
-    };
-    const writeToken = (token) => {
-      try {
-        if (token) localStorage.setItem(TOKEN_KEY, token);
-        else localStorage.removeItem(TOKEN_KEY);
-      } catch (_e) {
-        console.warn("[bgnj] \uC800\uC7A5\uC18C \uC4F0\uAE30 \uC2E4\uD328 \u2014 \uCFE0\uD0A4\uB85C\uB9CC \uC9C4\uD589 (api.js)", _e);
-      }
-    };
+    try {
+      localStorage.removeItem("bgnj_session_token");
+    } catch (_e) {
+    }
     const REQUEST_TIMEOUT_MS = 15e3;
     const UPLOAD_TIMEOUT_MS = 6e4;
     const request = async (method, path, body) => {
@@ -49,8 +36,6 @@
         headers: { Accept: "application/json" },
         signal: ctrl.signal
       };
-      const _token = readToken();
-      if (_token) init.headers.Authorization = `Bearer ${_token}`;
       if (body !== void 0) {
         if (isUpload) {
           init.body = body;
@@ -85,8 +70,6 @@
         parseFailed = true;
       }
       if (!resp.ok) {
-        const _isCredentialCheck = /^\/(auth\/login|auth\/signup|me\/password)(\?|$)/.test(path);
-        if (resp.status === 401 && !_isCredentialCheck) writeToken("");
         const err = new Error((data == null ? void 0 : data.error) || `HTTP ${resp.status}`);
         err.kind = "http";
         err.status = resp.status;
@@ -110,22 +93,12 @@
       health: () => request("GET", "/health"),
       // ── 인증 ──
       signup: async ({ email, name, password, profile, consents }) => {
-        const res = await request("POST", "/auth/signup", { email, name, password, profile, consents });
-        if (res == null ? void 0 : res.token) writeToken(res.token);
-        return res;
+        return request("POST", "/auth/signup", { email, name, password, profile, consents });
       },
       login: async ({ email, password }) => {
-        const res = await request("POST", "/auth/login", { email, password });
-        if (res == null ? void 0 : res.token) writeToken(res.token);
-        return res;
+        return request("POST", "/auth/login", { email, password });
       },
-      logout: async () => {
-        try {
-          return await request("POST", "/auth/logout");
-        } finally {
-          writeToken("");
-        }
-      },
+      logout: () => request("POST", "/auth/logout"),
       me: () => request("GET", "/auth/me"),
       updateProfile: ({ name, profile }) => request("PATCH", "/me", { name, profile }),
       // v00.201 — 본인 비밀번호 변경 (P1 #3).
@@ -408,7 +381,7 @@
 
   // data.js
   window.BGNJ_VERSION = {
-    version: "00.321.000",
+    version: "00.321.002",
     build: "2026.12.02",
     channel: "preview"
   };

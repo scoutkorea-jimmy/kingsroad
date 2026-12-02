@@ -290,6 +290,22 @@ test('legacy_plain_session_upgraded', async () => {
   assert.ok(await meUser(plain), 'still works after upgrade');
 });
 
+// D2 — 쿠키 SameSite=Lax(사이트와 API 가 같은 사이트 bgnj.net), 응답 본문의 token·localStorage 폴백 제거(발견 6).
+test('cookie_lax_set', async () => {
+  const res = await api('POST', '/api/auth/signup', { body: { email: `lax${Date.now()}@test.local`, password: 'pw123456', name: 'lax' } });
+  const sc = (res.headers.getSetCookie?.() || []).find((c) => c.startsWith('bgnj_session='));
+  assert.ok(sc, 'set-cookie present');
+  assert.match(sc, /^bgnj_session=[0-9a-f]{64};/, 'cookie carries the token');
+  assert.match(sc, /SameSite=Lax/); assert.doesNotMatch(sc, /SameSite=None/);
+  assert.match(sc, /HttpOnly/); assert.match(sc, /Secure/);
+});
+test('login_response_has_no_token', async () => {
+  const { email, password } = await signup();
+  const j = await (await login(email, password)).json();
+  assert.equal(j.token, undefined);
+  assert.ok(j.user && j.user.email === email);
+});
+
 // ── 실행 ─────────────────────────────────────────────────────────────────────
 await startDev(PORT, { ALLOWED_ORIGINS: ORIGIN, SUPER_ADMIN_EMAILS: SUPER_ADMIN, ADMIN_BOOTSTRAP_EMAIL: 'admin@admin.admin' });
 let failed = 0, ran = 0;

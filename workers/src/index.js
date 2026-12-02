@@ -176,19 +176,18 @@ const sessionDigest = async (token) => {
   return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
 };
 
-// 크로스사이트 인증 쿠키 — 사이트(bgnj.net) 와 API(workers.dev) 가 서로 다른 도메인이라
-// SameSite=None 이어야 fetch credentials:include 가 쿠키를 동봉한다.
-// SameSite=None 은 반드시 Secure 와 함께 사용해야 하지만, workers.dev 가 항상 HTTPS 이므로
-// 쿠키 설정 단계에서 Secure 가 충족된다 (사이트 본 페이지가 HTTP 여도 무관).
+// 세션 쿠키 — v00.295.004 부터 API 가 api.bgnj.net 이라 사이트(bgnj.net)와 **같은 사이트**다.
+// 그래서 SameSite=Lax 로 충분하고(2026-12-02 발견 6), 외부 사이트에서 시작된 요청에는 쿠키가 붙지 않는다.
+// (옛 workers.dev 시절엔 cross-site 라 SameSite=None 이 필요했다 — 그 주소는 D3 에서 끈다.)
 const setSessionCookie = (resp, token, ttl) => {
   const h = new Headers(resp.headers);
-  h.append("Set-Cookie", `${SESSION_COOKIE}=${token}; Path=/; Max-Age=${ttl}; HttpOnly; Secure; SameSite=None`);
+  h.append("Set-Cookie", `${SESSION_COOKIE}=${token}; Path=/; Max-Age=${ttl}; HttpOnly; Secure; SameSite=Lax`);
   return new Response(resp.body, { status: resp.status, headers: h });
 };
 
 const clearSessionCookie = (resp) => {
   const h = new Headers(resp.headers);
-  h.append("Set-Cookie", `${SESSION_COOKIE}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=None`);
+  h.append("Set-Cookie", `${SESSION_COOKIE}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax`);
   return new Response(resp.body, { status: resp.status, headers: h });
 };
 
@@ -3898,12 +3897,12 @@ const route = async (req, env) => {
   //   쿠키는 그대로 함께 내려보낸다 — 쿠키가 되는 브라우저에서는 종전대로 동작한다.
   if (req.method === "POST" && p === "/api/auth/signup") {
     const data = await handleAuthSignup(req, env);
-    let resp = json({ user: data.user, token: data.token, ttl: data.ttl });
+    let resp = json({ user: data.user, ttl: data.ttl }); // 2026-12-02: token 은 쿠키로만 (발견 6)
     return setSessionCookie(resp, data.token, data.ttl);
   }
   if (req.method === "POST" && p === "/api/auth/login") {
     const data = await handleAuthLogin(req, env);
-    let resp = json({ user: data.user, token: data.token, ttl: data.ttl });
+    let resp = json({ user: data.user, ttl: data.ttl }); // 2026-12-02: token 은 쿠키로만 (발견 6)
     return setSessionCookie(resp, data.token, data.ttl);
   }
   if (req.method === "POST" && p === "/api/auth/logout") {
