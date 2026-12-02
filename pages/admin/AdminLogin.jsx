@@ -108,6 +108,8 @@ const LoginPage = ({ go, setUser, initialMode = "login" }) => {
     consentTerms: false,
   });
   const [submitting, setSubmitting] = React.useState(false);
+  const [totpPending, setTotpPending] = React.useState(null); // 2026-12-02 D4 — 관리자 TOTP 2단계
+  const [totpCode, setTotpCode] = React.useState('');
   const [legalModal, setLegalModal] = React.useState(null); // 'terms' | 'privacy' | null
   const [authError, setAuthError] = React.useState(null); // { code, status, kind, message, hint, url } | { code:'CLIENT', message }
   const authContent = React.useMemo(() => (window.BGNJ_SITE_CONTENT?.get?.()?.auth) || {}, []);
@@ -158,6 +160,7 @@ const LoginPage = ({ go, setUser, initialMode = "login" }) => {
             consents: { terms: true },
           });
 
+      if (authResult.totpRequired) { setTotpPending(authResult.pending); setTotpCode(''); return; }
       if (!authResult.ok) {
         // 콘솔에도 동일 정보를 남겨 운영자가 개발자 도구에서 빠르게 확인할 수 있도록.
         try { console.error('[BGNJ_AUTH]', mode, authResult); } catch (_e) { console.warn('[bgnj] AdminLogin.jsx:163 오류(무시하고 진행)', _e); }
@@ -167,6 +170,21 @@ const LoginPage = ({ go, setUser, initialMode = "login" }) => {
 
       setUser(authResult.user);
       go(authResult.user.isAdmin ? "admin" : "home");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  // TOTP 2단계 — 비밀번호는 맞았고 pending(5분) 이 있다. 6자리 코드로 세션을 받는다.
+  const submitTotp = async () => {
+    if (submitting || !/^\d{6}$/.test(totpCode)) return;
+    setAuthError(null);
+    setSubmitting(true);
+    try {
+      const r = await window.BGNJ_AUTH.signInTotp({ pending: totpPending, code: totpCode });
+      if (!r.ok) { setAuthError(r); if (r.status === 401 && /시간/.test(r.message || '')) setTotpPending(null); return; }
+      setUser(r.user);
+      go(r.user.isAdmin ? "admin" : "home");
     } finally {
       setSubmitting(false);
     }
@@ -226,6 +244,23 @@ const LoginPage = ({ go, setUser, initialMode = "login" }) => {
             ))}
           </div>
 
+          {totpPending ? (
+          <form onSubmit={(e) => { e.preventDefault(); submitTotp(); }} style={{ display: 'grid', gap: 14 }}>
+            <div className="mono gold" style={{ fontSize: 10, letterSpacing: '0.22em' }}>TWO-STEP VERIFICATION</div>
+            <h2 className="ko-serif" style={{ fontSize: 24 }}>인증 코드</h2>
+            <p className="dim" style={{ fontSize: 13, lineHeight: 1.7 }}>인증 앱(Google Authenticator 등)에 표시된 6자리 숫자를 입력해 주세요. 5분 안에 입력해야 합니다.</p>
+            <div className="field" style={{ margin: 0 }}>
+              <label className="field-label" htmlFor="totp-code">6자리 코드</label>
+              <input id="totp-code" className="field-input" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6}
+                value={totpCode} onChange={(e) => { setTotpCode(e.target.value.replace(/\D/g, '').slice(0, 6)); if (authError) setAuthError(null); }} autoFocus required/>
+            </div>
+            {authError && <AuthErrorPanel error={authError} onDismiss={() => setAuthError(null)}/>}
+            <button type="submit" className="btn btn-gold btn-block" disabled={submitting || totpCode.length !== 6} aria-busy={submitting}>
+              {submitting ? "확인 중..." : "확인 →"}
+            </button>
+            <button type="button" className="btn btn-ghost btn-block" onClick={() => { setTotpPending(null); setTotpCode(''); setAuthError(null); }}>처음으로</button>
+          </form>
+          ) : (
           <form onSubmit={(e) => { e.preventDefault(); submit(); }}
             aria-labelledby="auth-heading" noValidate>
             <h1 id="auth-heading" className="sr-only">
@@ -388,6 +423,7 @@ const LoginPage = ({ go, setUser, initialMode = "login" }) => {
               {submitting ? "처리 중..." : (mode === "login" ? "입장하기 →" : "회원가입 →")}
             </button>
           </form>
+          )}
         </div>
       </div>
     </div>

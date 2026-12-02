@@ -129,6 +129,14 @@
       return request("POST", "/auth/login", { email, password });
     },
     logout: () => request("POST", "/auth/logout"),
+    // 2026-12-02 D4 — 관리자 TOTP(선택). 로그인이 { totpRequired, pending } 을 주면 코드로 2단계를 마친다.
+    loginTotp: ({ pending, code }) => request("POST", "/auth/login/totp", { pending, code }),
+    totp: {
+      status: () => request("GET", "/me/totp"),
+      setup: ({ password }) => request("POST", "/me/totp/setup", { password }),
+      confirm: ({ code }) => request("POST", "/me/totp/confirm", { code }),
+      disable: ({ password, code }) => request("DELETE", "/me/totp", { password, code }),
+    },
     me: () => request("GET", "/auth/me"),
     updateProfile: ({ name, profile }) => request("PATCH", "/me", { name, profile }),
     // v00.201 — 본인 비밀번호 변경 (P1 #3).

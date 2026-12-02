@@ -2,7 +2,7 @@
 
 // === 사이트 버전 (수정 시 footer에 노출) ===
 window.BGNJ_VERSION = {
-  version: "00.322.000",
+  version: "00.322.001",
   build: "2026.12.02",
   channel: "preview",
 };
@@ -1333,11 +1333,23 @@ window.BGNJ_AUTH = {
   },
   async signIn({ email, password }) {
     try {
-      const { user } = await window.BGNJ_API.login({ email, password });
+      const res = await window.BGNJ_API.login({ email, password });
+      // 2026-12-02 D4 — TOTP 를 등록한 관리자: 세션은 아직 없고 6자리 코드가 필요하다.
+      if (res?.totpRequired) return { ok: false, totpRequired: true, pending: res.pending };
+      const { user } = res;
       this._writeCache(user);
       return { ok: true, user };
     } catch (err) {
       return this._classifyAuthError(err, '로그인 중 오류가 발생했습니다.');
+    }
+  },
+  async signInTotp({ pending, code }) {
+    try {
+      const { user } = await window.BGNJ_API.loginTotp({ pending, code });
+      this._writeCache(user);
+      return { ok: true, user };
+    } catch (err) {
+      return this._classifyAuthError(err, '인증 코드 확인 중 오류가 발생했습니다.');
     }
   },
   async signUp(payload) {

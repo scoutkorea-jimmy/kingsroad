@@ -8977,6 +8977,8 @@ PNG \uB294 JPG \uB85C \uBC14\uB01D\uB2C8\uB2E4.` : ""),
       consentTerms: false
     });
     const [submitting, setSubmitting] = React.useState(false);
+    const [totpPending, setTotpPending] = React.useState(null);
+    const [totpCode, setTotpCode] = React.useState("");
     const [legalModal, setLegalModal] = React.useState(null);
     const [authError, setAuthError] = React.useState(null);
     const authContent = React.useMemo(() => {
@@ -9024,6 +9026,11 @@ PNG \uB294 JPG \uB85C \uBC14\uB01D\uB2C8\uB2E4.` : ""),
           },
           consents: { terms: true }
         });
+        if (authResult.totpRequired) {
+          setTotpPending(authResult.pending);
+          setTotpCode("");
+          return;
+        }
         if (!authResult.ok) {
           try {
             console.error("[BGNJ_AUTH]", mode, authResult);
@@ -9035,6 +9042,23 @@ PNG \uB294 JPG \uB85C \uBC14\uB01D\uB2C8\uB2E4.` : ""),
         }
         setUser(authResult.user);
         go(authResult.user.isAdmin ? "admin" : "home");
+      } finally {
+        setSubmitting(false);
+      }
+    };
+    const submitTotp = async () => {
+      if (submitting || !/^\d{6}$/.test(totpCode)) return;
+      setAuthError(null);
+      setSubmitting(true);
+      try {
+        const r = await window.BGNJ_AUTH.signInTotp({ pending: totpPending, code: totpCode });
+        if (!r.ok) {
+          setAuthError(r);
+          if (r.status === 401 && /시간/.test(r.message || "")) setTotpPending(null);
+          return;
+        }
+        setUser(r.user);
+        go(r.user.isAdmin ? "admin" : "home");
       } finally {
         setSubmitting(false);
       }
@@ -9067,7 +9091,31 @@ PNG \uB294 JPG \uB85C \uBC14\uB01D\uB2C8\uB2E4.` : ""),
         }
       },
       t.l
-    ))), /* @__PURE__ */ React.createElement(
+    ))), totpPending ? /* @__PURE__ */ React.createElement("form", { onSubmit: (e) => {
+      e.preventDefault();
+      submitTotp();
+    }, style: { display: "grid", gap: 14 } }, /* @__PURE__ */ React.createElement("div", { className: "mono gold", style: { fontSize: 10, letterSpacing: "0.22em" } }, "TWO-STEP VERIFICATION"), /* @__PURE__ */ React.createElement("h2", { className: "ko-serif", style: { fontSize: 24 } }, "\uC778\uC99D \uCF54\uB4DC"), /* @__PURE__ */ React.createElement("p", { className: "dim", style: { fontSize: 13, lineHeight: 1.7 } }, "\uC778\uC99D \uC571(Google Authenticator \uB4F1)\uC5D0 \uD45C\uC2DC\uB41C 6\uC790\uB9AC \uC22B\uC790\uB97C \uC785\uB825\uD574 \uC8FC\uC138\uC694. 5\uBD84 \uC548\uC5D0 \uC785\uB825\uD574\uC57C \uD569\uB2C8\uB2E4."), /* @__PURE__ */ React.createElement("div", { className: "field", style: { margin: 0 } }, /* @__PURE__ */ React.createElement("label", { className: "field-label", htmlFor: "totp-code" }, "6\uC790\uB9AC \uCF54\uB4DC"), /* @__PURE__ */ React.createElement(
+      "input",
+      {
+        id: "totp-code",
+        className: "field-input",
+        inputMode: "numeric",
+        autoComplete: "one-time-code",
+        pattern: "[0-9]{6}",
+        maxLength: 6,
+        value: totpCode,
+        onChange: (e) => {
+          setTotpCode(e.target.value.replace(/\D/g, "").slice(0, 6));
+          if (authError) setAuthError(null);
+        },
+        autoFocus: true,
+        required: true
+      }
+    )), authError && /* @__PURE__ */ React.createElement(AuthErrorPanel, { error: authError, onDismiss: () => setAuthError(null) }), /* @__PURE__ */ React.createElement("button", { type: "submit", className: "btn btn-gold btn-block", disabled: submitting || totpCode.length !== 6, "aria-busy": submitting }, submitting ? "\uD655\uC778 \uC911..." : "\uD655\uC778 \u2192"), /* @__PURE__ */ React.createElement("button", { type: "button", className: "btn btn-ghost btn-block", onClick: () => {
+      setTotpPending(null);
+      setTotpCode("");
+      setAuthError(null);
+    } }, "\uCC98\uC74C\uC73C\uB85C")) : /* @__PURE__ */ React.createElement(
       "form",
       {
         onSubmit: (e) => {

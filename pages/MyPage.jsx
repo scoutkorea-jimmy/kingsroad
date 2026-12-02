@@ -517,6 +517,7 @@ const MyPage = ({ go, user, cart }) => {
           <div style={{display:'grid', gap:18}}>
             <ProfileEditor user={user} onSaved={() => { /* refreshSession 트리거됨, App rerender. */ }}/>
             <PasswordChangeForm/>
+            {user?.isAdmin && <TotpCard/>}
           </div>
         )}
 
@@ -626,6 +627,92 @@ const ProfileEditor = ({ user, onSaved }) => {
   );
 };
 
+// 2026-12-02 D4 — 관리자 2단계 인증(TOTP) 카드. 등록: 비밀번호 → 비밀 키 표시 → 앱 코드 확인. 해제: 비밀번호 + 코드.
+// 등록은 선택이다. 등록하지 않은 관리자는 지금처럼 비밀번호만으로 로그인한다.
+const TotpCard = () => {
+  const [status, setStatus] = React.useState(null);   // { enabled, pending }
+  const [password, setPassword] = React.useState('');
+  const [setup, setSetup] = React.useState(null);     // { secret, otpauth }
+  const [code, setCode] = React.useState('');
+  const [busy, setBusy] = React.useState(false);
+  const [msg, setMsg] = React.useState(null);
+  const load = React.useCallback(async () => {
+    try { setStatus(await window.BGNJ_API.totp.status()); } catch (_e) { setStatus({ enabled: false, pending: false }); }
+  }, []);
+  React.useEffect(() => { load(); }, [load]);
+  const run = async (fn, okText) => {
+    if (busy) return;
+    setBusy(true); setMsg(null);
+    try { const r = await fn(); if (okText) setMsg({ kind: 'ok', text: okText }); return r; }
+    catch (err) { setMsg({ kind: 'err', text: err?.body?.error || err?.message || '실패' }); }
+    finally { setBusy(false); }
+  };
+  const start = async () => {
+    const r = await run(() => window.BGNJ_API.totp.setup({ password }));
+    if (r?.secret) { setSetup(r); setPassword(''); setCode(''); }
+  };
+  const confirm = async () => {
+    const r = await run(() => window.BGNJ_API.totp.confirm({ code }), '2단계 인증이 켜졌습니다. 다음 로그인부터 코드가 필요합니다.');
+    if (r?.ok) { setSetup(null); setCode(''); load(); }
+  };
+  const disable = async () => {
+    const r = await run(() => window.BGNJ_API.totp.disable({ password, code }), '2단계 인증을 껐습니다.');
+    if (r?.ok) { setPassword(''); setCode(''); load(); }
+  };
+  const field = (id, label, props) => (
+    <div className="field" style={{ margin: 0 }}>
+      <label className="field-label" htmlFor={id}>{label}</label>
+      <input id={id} className="field-input" {...props}/>
+    </div>
+  );
+  return (
+    <article className="card">
+      <div className="mono gold" style={{ fontSize: 10, letterSpacing: '0.22em', marginBottom: 10 }}>TWO-STEP VERIFICATION</div>
+      <h3 className="ko-serif" style={{ fontSize: 22, marginBottom: 16 }}>관리자 2단계 인증</h3>
+      <p className="dim" style={{ fontSize: 12, lineHeight: 1.7, marginBottom: 18 }}>
+        {status?.enabled
+          ? '켜져 있습니다. 로그인할 때 비밀번호 뒤에 인증 앱의 6자리 코드를 입력합니다.'
+          : '비밀번호가 새어 나가도 인증 앱(Google Authenticator·1Password 등)의 코드 없이는 로그인할 수 없게 합니다. 선택 사항입니다.'}
+      </p>
+      {status && !status.enabled && !setup && (
+        <form onSubmit={(e) => { e.preventDefault(); start(); }} style={{ display: 'grid', gap: 14 }} autoComplete="off">
+          {field('totp-pw', '현재 비밀번호', { type: 'password', autoComplete: 'current-password', value: password, onChange: (e) => setPassword(e.target.value), required: true })}
+          <button type="submit" className="btn btn-gold" disabled={busy || !password}>인증 앱 등록 시작</button>
+        </form>
+      )}
+      {setup && (
+        <form onSubmit={(e) => { e.preventDefault(); confirm(); }} style={{ display: 'grid', gap: 14 }} autoComplete="off">
+          <p style={{ fontSize: 13, lineHeight: 1.7 }}>
+            인증 앱에서 <b>키 직접 입력</b>을 선택하고 아래 키를 넣거나, 주소를 앱에 붙여 넣으세요. 계정 이름은 <b>BGNJ</b>, 방식은 시간 기반(TOTP)입니다.
+          </p>
+          <div className="mono" style={{ fontSize: 15, letterSpacing: '0.12em', padding: '10px 14px', border: '1px solid var(--line)', wordBreak: 'break-all', userSelect: 'all' }}>{setup.secret}</div>
+          <div className="mono dim" style={{ fontSize: 11, wordBreak: 'break-all', userSelect: 'all' }}>{setup.otpauth}</div>
+          {field('totp-confirm', '앱에 표시된 6자리 코드', { inputMode: 'numeric', autoComplete: 'one-time-code', maxLength: 6, value: code, onChange: (e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6)), required: true })}
+          <div style={{ display: 'flex', gap: 10 }}>
+            <button type="submit" className="btn btn-gold" disabled={busy || code.length !== 6}>확인하고 켜기</button>
+            <button type="button" className="btn btn-ghost" onClick={() => { setSetup(null); setCode(''); }}>취소</button>
+          </div>
+        </form>
+      )}
+      {status?.enabled && (
+        <form onSubmit={(e) => { e.preventDefault(); disable(); }} style={{ display: 'grid', gap: 14 }} autoComplete="off">
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
+            {field('totp-off-pw', '현재 비밀번호', { type: 'password', autoComplete: 'current-password', value: password, onChange: (e) => setPassword(e.target.value), required: true })}
+            {field('totp-off-code', '앱의 6자리 코드', { inputMode: 'numeric', autoComplete: 'one-time-code', maxLength: 6, value: code, onChange: (e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6)), required: true })}
+          </div>
+          <button type="submit" className="btn btn-ghost" disabled={busy || !password || code.length !== 6}>2단계 인증 끄기</button>
+        </form>
+      )}
+      {msg && (
+        <div role="status" style={{ marginTop: 14, padding: '10px 14px', fontSize: 13, lineHeight: 1.6,
+          border: '1px solid ' + (msg.kind === 'ok' ? 'var(--primary-dim)' : 'var(--danger)'),
+          background: msg.kind === 'ok' ? 'rgba(245,213,72,0.06)' : 'rgba(194,74,61,0.08)',
+          color: msg.kind === 'ok' ? 'var(--ink)' : 'var(--danger)' }}>{msg.text}</div>
+      )}
+    </article>
+  );
+};
+
 // v00.201 — 비밀번호 변경 폼. BGNJ_API.changePassword → 워커 PATCH /api/me/password.
 // 사용자 요청 '마이페이지 프로필/비밀번호 변경 UI' (P1 #3).
 const PasswordChangeForm = () => {
@@ -635,7 +722,7 @@ const PasswordChangeForm = () => {
   const [saving, setSaving] = React.useState(false);
   const [msg, setMsg] = React.useState(null);
 
-  const valid = currentPassword.length > 0 && newPassword.length >= 6 && newPassword === confirm && currentPassword !== newPassword;
+  const valid = currentPassword.length > 0 && newPassword.length >= 8 && newPassword === confirm && currentPassword !== newPassword;
 
   const submit = async (e) => {
     e?.preventDefault?.();

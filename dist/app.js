@@ -99,6 +99,14 @@
         return request("POST", "/auth/login", { email, password });
       },
       logout: () => request("POST", "/auth/logout"),
+      // 2026-12-02 D4 — 관리자 TOTP(선택). 로그인이 { totpRequired, pending } 을 주면 코드로 2단계를 마친다.
+      loginTotp: ({ pending, code }) => request("POST", "/auth/login/totp", { pending, code }),
+      totp: {
+        status: () => request("GET", "/me/totp"),
+        setup: ({ password }) => request("POST", "/me/totp/setup", { password }),
+        confirm: ({ code }) => request("POST", "/me/totp/confirm", { code }),
+        disable: ({ password, code }) => request("DELETE", "/me/totp", { password, code })
+      },
       me: () => request("GET", "/auth/me"),
       updateProfile: ({ name, profile }) => request("PATCH", "/me", { name, profile }),
       // v00.201 — 본인 비밀번호 변경 (P1 #3).
@@ -381,7 +389,7 @@
 
   // data.js
   window.BGNJ_VERSION = {
-    version: "00.321.003",
+    version: "00.322.000",
     build: "2026.12.02",
     channel: "preview"
   };
@@ -1729,11 +1737,22 @@
     },
     async signIn({ email, password }) {
       try {
-        const { user } = await window.BGNJ_API.login({ email, password });
+        const res = await window.BGNJ_API.login({ email, password });
+        if (res == null ? void 0 : res.totpRequired) return { ok: false, totpRequired: true, pending: res.pending };
+        const { user } = res;
         this._writeCache(user);
         return { ok: true, user };
       } catch (err) {
         return this._classifyAuthError(err, "\uB85C\uADF8\uC778 \uC911 \uC624\uB958\uAC00 \uBC1C\uC0DD\uD588\uC2B5\uB2C8\uB2E4.");
+      }
+    },
+    async signInTotp({ pending, code }) {
+      try {
+        const { user } = await window.BGNJ_API.loginTotp({ pending, code });
+        this._writeCache(user);
+        return { ok: true, user };
+      } catch (err) {
+        return this._classifyAuthError(err, "\uC778\uC99D \uCF54\uB4DC \uD655\uC778 \uC911 \uC624\uB958\uAC00 \uBC1C\uC0DD\uD588\uC2B5\uB2C8\uB2E4.");
       }
     },
     async signUp(payload) {
@@ -15107,7 +15126,7 @@ PNG \uB294 JPG \uB85C \uBC14\uB01D\uB2C8\uB2E4.` : ""),
         /* @__PURE__ */ React.createElement("div", { className: "dim-2 mono", style: { fontSize: 10 } }, "\uB313\uAE00 ", post.replies, "\uAC1C \xB7 \uC870\uD68C ", post.views, "\uD68C")
       ));
     }))), tab === "profile" && /* @__PURE__ */ React.createElement("div", { style: { display: "grid", gap: 18 } }, /* @__PURE__ */ React.createElement(ProfileEditor, { user, onSaved: () => {
-    } }), /* @__PURE__ */ React.createElement(PasswordChangeForm, null))));
+    } }), /* @__PURE__ */ React.createElement(PasswordChangeForm, null), (user == null ? void 0 : user.isAdmin) && /* @__PURE__ */ React.createElement(TotpCard, null))));
   };
   var ProfileEditor = ({ user, onSaved }) => {
     var _a, _b, _c, _d, _e;
@@ -15213,13 +15232,92 @@ PNG \uB294 JPG \uB85C \uBC14\uB01D\uB2C8\uB2E4.` : ""),
       color: msg.kind === "ok" ? "var(--ink)" : "var(--danger)"
     } }, msg.text), /* @__PURE__ */ React.createElement("div", { style: { display: "flex", justifyContent: "flex-end", gap: 10, paddingTop: 8 } }, /* @__PURE__ */ React.createElement("button", { type: "submit", className: "btn btn-gold", disabled: saving || !name.trim() }, saving ? "\uC800\uC7A5 \uC911\u2026" : "\uC800\uC7A5"))));
   };
+  var TotpCard = () => {
+    const [status, setStatus] = React.useState(null);
+    const [password, setPassword] = React.useState("");
+    const [setup, setSetup] = React.useState(null);
+    const [code, setCode] = React.useState("");
+    const [busy, setBusy] = React.useState(false);
+    const [msg, setMsg] = React.useState(null);
+    const load = React.useCallback(async () => {
+      try {
+        setStatus(await window.BGNJ_API.totp.status());
+      } catch (_e) {
+        setStatus({ enabled: false, pending: false });
+      }
+    }, []);
+    React.useEffect(() => {
+      load();
+    }, [load]);
+    const run = async (fn, okText) => {
+      var _a;
+      if (busy) return;
+      setBusy(true);
+      setMsg(null);
+      try {
+        const r = await fn();
+        if (okText) setMsg({ kind: "ok", text: okText });
+        return r;
+      } catch (err) {
+        setMsg({ kind: "err", text: ((_a = err == null ? void 0 : err.body) == null ? void 0 : _a.error) || (err == null ? void 0 : err.message) || "\uC2E4\uD328" });
+      } finally {
+        setBusy(false);
+      }
+    };
+    const start = async () => {
+      const r = await run(() => window.BGNJ_API.totp.setup({ password }));
+      if (r == null ? void 0 : r.secret) {
+        setSetup(r);
+        setPassword("");
+        setCode("");
+      }
+    };
+    const confirm = async () => {
+      const r = await run(() => window.BGNJ_API.totp.confirm({ code }), "2\uB2E8\uACC4 \uC778\uC99D\uC774 \uCF1C\uC84C\uC2B5\uB2C8\uB2E4. \uB2E4\uC74C \uB85C\uADF8\uC778\uBD80\uD130 \uCF54\uB4DC\uAC00 \uD544\uC694\uD569\uB2C8\uB2E4.");
+      if (r == null ? void 0 : r.ok) {
+        setSetup(null);
+        setCode("");
+        load();
+      }
+    };
+    const disable = async () => {
+      const r = await run(() => window.BGNJ_API.totp.disable({ password, code }), "2\uB2E8\uACC4 \uC778\uC99D\uC744 \uAED0\uC2B5\uB2C8\uB2E4.");
+      if (r == null ? void 0 : r.ok) {
+        setPassword("");
+        setCode("");
+        load();
+      }
+    };
+    const field = (id, label, props) => /* @__PURE__ */ React.createElement("div", { className: "field", style: { margin: 0 } }, /* @__PURE__ */ React.createElement("label", { className: "field-label", htmlFor: id }, label), /* @__PURE__ */ React.createElement("input", { id, className: "field-input", ...props }));
+    return /* @__PURE__ */ React.createElement("article", { className: "card" }, /* @__PURE__ */ React.createElement("div", { className: "mono gold", style: { fontSize: 10, letterSpacing: "0.22em", marginBottom: 10 } }, "TWO-STEP VERIFICATION"), /* @__PURE__ */ React.createElement("h3", { className: "ko-serif", style: { fontSize: 22, marginBottom: 16 } }, "\uAD00\uB9AC\uC790 2\uB2E8\uACC4 \uC778\uC99D"), /* @__PURE__ */ React.createElement("p", { className: "dim", style: { fontSize: 12, lineHeight: 1.7, marginBottom: 18 } }, (status == null ? void 0 : status.enabled) ? "\uCF1C\uC838 \uC788\uC2B5\uB2C8\uB2E4. \uB85C\uADF8\uC778\uD560 \uB54C \uBE44\uBC00\uBC88\uD638 \uB4A4\uC5D0 \uC778\uC99D \uC571\uC758 6\uC790\uB9AC \uCF54\uB4DC\uB97C \uC785\uB825\uD569\uB2C8\uB2E4." : "\uBE44\uBC00\uBC88\uD638\uAC00 \uC0C8\uC5B4 \uB098\uAC00\uB3C4 \uC778\uC99D \uC571(Google Authenticator\xB71Password \uB4F1)\uC758 \uCF54\uB4DC \uC5C6\uC774\uB294 \uB85C\uADF8\uC778\uD560 \uC218 \uC5C6\uAC8C \uD569\uB2C8\uB2E4. \uC120\uD0DD \uC0AC\uD56D\uC785\uB2C8\uB2E4."), status && !status.enabled && !setup && /* @__PURE__ */ React.createElement("form", { onSubmit: (e) => {
+      e.preventDefault();
+      start();
+    }, style: { display: "grid", gap: 14 }, autoComplete: "off" }, field("totp-pw", "\uD604\uC7AC \uBE44\uBC00\uBC88\uD638", { type: "password", autoComplete: "current-password", value: password, onChange: (e) => setPassword(e.target.value), required: true }), /* @__PURE__ */ React.createElement("button", { type: "submit", className: "btn btn-gold", disabled: busy || !password }, "\uC778\uC99D \uC571 \uB4F1\uB85D \uC2DC\uC791")), setup && /* @__PURE__ */ React.createElement("form", { onSubmit: (e) => {
+      e.preventDefault();
+      confirm();
+    }, style: { display: "grid", gap: 14 }, autoComplete: "off" }, /* @__PURE__ */ React.createElement("p", { style: { fontSize: 13, lineHeight: 1.7 } }, "\uC778\uC99D \uC571\uC5D0\uC11C ", /* @__PURE__ */ React.createElement("b", null, "\uD0A4 \uC9C1\uC811 \uC785\uB825"), "\uC744 \uC120\uD0DD\uD558\uACE0 \uC544\uB798 \uD0A4\uB97C \uB123\uAC70\uB098, \uC8FC\uC18C\uB97C \uC571\uC5D0 \uBD99\uC5EC \uB123\uC73C\uC138\uC694. \uACC4\uC815 \uC774\uB984\uC740 ", /* @__PURE__ */ React.createElement("b", null, "BGNJ"), ", \uBC29\uC2DD\uC740 \uC2DC\uAC04 \uAE30\uBC18(TOTP)\uC785\uB2C8\uB2E4."), /* @__PURE__ */ React.createElement("div", { className: "mono", style: { fontSize: 15, letterSpacing: "0.12em", padding: "10px 14px", border: "1px solid var(--line)", wordBreak: "break-all", userSelect: "all" } }, setup.secret), /* @__PURE__ */ React.createElement("div", { className: "mono dim", style: { fontSize: 11, wordBreak: "break-all", userSelect: "all" } }, setup.otpauth), field("totp-confirm", "\uC571\uC5D0 \uD45C\uC2DC\uB41C 6\uC790\uB9AC \uCF54\uB4DC", { inputMode: "numeric", autoComplete: "one-time-code", maxLength: 6, value: code, onChange: (e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6)), required: true }), /* @__PURE__ */ React.createElement("div", { style: { display: "flex", gap: 10 } }, /* @__PURE__ */ React.createElement("button", { type: "submit", className: "btn btn-gold", disabled: busy || code.length !== 6 }, "\uD655\uC778\uD558\uACE0 \uCF1C\uAE30"), /* @__PURE__ */ React.createElement("button", { type: "button", className: "btn btn-ghost", onClick: () => {
+      setSetup(null);
+      setCode("");
+    } }, "\uCDE8\uC18C"))), (status == null ? void 0 : status.enabled) && /* @__PURE__ */ React.createElement("form", { onSubmit: (e) => {
+      e.preventDefault();
+      disable();
+    }, style: { display: "grid", gap: 14 }, autoComplete: "off" }, /* @__PURE__ */ React.createElement("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 } }, field("totp-off-pw", "\uD604\uC7AC \uBE44\uBC00\uBC88\uD638", { type: "password", autoComplete: "current-password", value: password, onChange: (e) => setPassword(e.target.value), required: true }), field("totp-off-code", "\uC571\uC758 6\uC790\uB9AC \uCF54\uB4DC", { inputMode: "numeric", autoComplete: "one-time-code", maxLength: 6, value: code, onChange: (e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6)), required: true })), /* @__PURE__ */ React.createElement("button", { type: "submit", className: "btn btn-ghost", disabled: busy || !password || code.length !== 6 }, "2\uB2E8\uACC4 \uC778\uC99D \uB044\uAE30")), msg && /* @__PURE__ */ React.createElement("div", { role: "status", style: {
+      marginTop: 14,
+      padding: "10px 14px",
+      fontSize: 13,
+      lineHeight: 1.6,
+      border: "1px solid " + (msg.kind === "ok" ? "var(--primary-dim)" : "var(--danger)"),
+      background: msg.kind === "ok" ? "rgba(245,213,72,0.06)" : "rgba(194,74,61,0.08)",
+      color: msg.kind === "ok" ? "var(--ink)" : "var(--danger)"
+    } }, msg.text));
+  };
   var PasswordChangeForm = () => {
     const [currentPassword, setCurrentPassword] = React.useState("");
     const [newPassword, setNewPassword] = React.useState("");
     const [confirm, setConfirm] = React.useState("");
     const [saving, setSaving] = React.useState(false);
     const [msg, setMsg] = React.useState(null);
-    const valid = currentPassword.length > 0 && newPassword.length >= 6 && newPassword === confirm && currentPassword !== newPassword;
+    const valid = currentPassword.length > 0 && newPassword.length >= 8 && newPassword === confirm && currentPassword !== newPassword;
     const submit = async (e) => {
       var _a, _b;
       (_a = e == null ? void 0 : e.preventDefault) == null ? void 0 : _a.call(e);
