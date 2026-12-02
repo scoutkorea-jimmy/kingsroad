@@ -47,7 +47,7 @@
 <!-- v00.196 — 핵심 weight 1개씩 preload (LCP +200~600ms 회수). nopreload 폴백: stylesheet 가 늦게 와도 swap. -->
 <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@300;400;500;600;700&family=Noto+Sans+KR:wght@300;400;500;700&family=Nanum+Myeongjo:wght@400;700&family=IBM+Plex+Mono:wght@300;400;500&display=swap">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@300;400;500;600;700&family=Noto+Sans+KR:wght@300;400;500;700&family=Nanum+Myeongjo:wght@400;700&family=IBM+Plex+Mono:wght@300;400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/styles.css?v=00.321.000">
+<link rel="stylesheet" href="/styles.css?v=00.321.001">
 
 
 <!-- v00.297.001 — 검색·AI 크롤러용 본문(#seo-main)을 사람 눈에서 감춘다.
@@ -178,10 +178,10 @@
 </script>
 
 <!-- v00.161 production build · 2026-12-02 자체 호스팅(vendor/, unpkg 에서 받은 그 파일 — SRI 해시 그대로 일치). -->
-<script src="/vendor/react.production.min.js?v=00.321.000" integrity="sha384-DGyLxAyjq0f9SPpVevD6IgztCFlnMF6oW/XQGmfe+IsZ8TqEiDrcHkMLKI6fiB/Z" crossorigin="anonymous"></script>
-<script src="/vendor/react-dom.production.min.js?v=00.321.000" integrity="sha384-gTGxhz21lVGYNMcdJOyq01Edg0jhn/c22nsx0kyqP0TxaV5WVdsSH1fSDUf5YJj1" crossorigin="anonymous"></script>
+<script src="/vendor/react.production.min.js?v=00.321.001" integrity="sha384-DGyLxAyjq0f9SPpVevD6IgztCFlnMF6oW/XQGmfe+IsZ8TqEiDrcHkMLKI6fiB/Z" crossorigin="anonymous"></script>
+<script src="/vendor/react-dom.production.min.js?v=00.321.001" integrity="sha384-gTGxhz21lVGYNMcdJOyq01Edg0jhn/c22nsx0kyqP0TxaV5WVdsSH1fSDUf5YJj1" crossorigin="anonymous"></script>
 <!-- v00.109 — DOMPurify (XSS fix). 모든 dangerouslySetInnerHTML 호출이 BGNJ_SAFE_HTML 헬퍼로 sanitize. SRI hash 검증. -->
-<script src="/vendor/purify.min.js?v=00.321.000" integrity="sha384-AX0sZ/phUL4R6LAFP+mob0mJIWg2c3PX8wPn48ctytOl7XKfRQHbakBt5/QID7uh" crossorigin="anonymous"></script>
+<script src="/vendor/purify.min.js?v=00.321.001" integrity="sha384-AX0sZ/phUL4R6LAFP+mob0mJIWg2c3PX8wPn48ctytOl7XKfRQHbakBt5/QID7uh" crossorigin="anonymous"></script>
 <!-- v00.071 — @babel/standalone 제거. JSX 는 tools/build.mjs (esbuild) 가 사전 컴파일 → *.js. -->
 <!-- 효과: "in-browser Babel transformer" 경고 사라짐, 첫 로드 ~3MB ↓, JSX 컴파일 시간 0. -->
 <!-- 유지보수: pre-commit hook 이 매 커밋마다 자동 빌드. 수동: `node tools/build.mjs`. -->
@@ -191,13 +191,13 @@
 <!-- Tiptap v3 — src/entry-editor.js → dist/editor.js (자체 번들, 2026-12-02). window.BGNJ_TIPTAP + 'wsd-tiptap-ready'. -->
 <!-- v3 변경점: StarterKit 이 Underline / Link / Dropcursor 를 기본 포함 → standalone import 제거. -->
 <!-- Link / Dropcursor 의 config 는 StarterKit.configure({ link: {...}, dropcursor: {...} }) 로 이전. -->
-<script type="module" src="/dist/editor.js?v=00.321.000"></script>
+<script type="module" src="/dist/editor.js?v=00.321.001"></script>
 <!-- 정적 자산 cache-busting — 새 버전 배포 시 ?v= 값을 갱신해 브라우저가 옛 JS 를 쓰지 않도록.
      단일 출처: BGNJ_VERSION 과 같은 문자열을 유지. check-version 훅이 일치 검증.
      v00.285 Stage 3 — per-file 22개 <script> → 단일 번들 dist/app.js.
        엔트리 src/entry-main.jsx 가 기존 로드 순서대로 side-effect import. tools/build.mjs --bundle 산출.
        admin(dist/admin.js)은 boot 가 route 진입 시 동적 주입(코드 스플리팅 유지). -->
-<script defer src="/dist/app.js?v=00.321.000"></script>
+<script defer src="/dist/app.js?v=00.321.001"></script>
 <script>
   // v00.306.005 — 배포했는데 옛 화면이 보이던 것.
   //

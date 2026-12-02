@@ -168,6 +168,14 @@ const newSessionToken = () => {
   return Array.from(arr).map((b) => b.toString(16).padStart(2, "0")).join("");
 };
 
+// 2026-12-02 발견 9 — sessions.token 에 쿠키 값이 평문으로 있었다(D1 유출 = 모든 세션 탈취).
+//   저장은 SHA-256 다이제스트만. 쿠키는 그대로 평문 토큰. 옛 평문 행은 처음 쓰일 때 다이제스트로 바꾼다
+//   (조회는 `token IN (digest, plain)` 한 번이라 추가 비용 없음). 평문 조회 경로는 2027-01-02 이후 제거 예정.
+const sessionDigest = async (token) => {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(String(token)));
+  return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
+};
+
 // 크로스사이트 인증 쿠키 — 사이트(bgnj.net) 와 API(workers.dev) 가 서로 다른 도메인이라
 // SameSite=None 이어야 fetch credentials:include 가 쿠키를 동봉한다.
 // SameSite=None 은 반드시 Secure 와 함께 사용해야 하지만, workers.dev 가 항상 HTTPS 이므로
@@ -214,29 +222,34 @@ let __lastLoginColMissing = false;
 const getCurrentUser = async (req, env) => {
   const token = readSessionToken(req);
   if (!token) return null;
+  const digest = await sessionDigest(token);
   // v00.262 핫픽스 — last_login_at 은 schema-v10 신규 컬럼. 마이그레이션 전 D1 에서
   // 이 컬럼을 참조하면 SELECT 자체가 실패해 모든 인증 요청이 500 → 전체 outage.
   // try/catch 폴백 + 모듈 스코프 캐시로 1회 실패 후 fast-path 사용.
   let row;
-  const SQL_WITH    = `SELECT u.id, u.email, u.name, u.is_admin, u.grade_id, u.profile_json, u.consents_json, u.created_at, u.last_login_at, s.expires_at
-     FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ?`;
-  const SQL_WITHOUT = `SELECT u.id, u.email, u.name, u.is_admin, u.grade_id, u.profile_json, u.consents_json, u.created_at, s.expires_at
-     FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ?`;
+  const SQL_WITH    = `SELECT u.id, u.email, u.name, u.is_admin, u.grade_id, u.profile_json, u.consents_json, u.created_at, u.last_login_at, s.expires_at, s.token AS session_key
+     FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token IN (?, ?)`;
+  const SQL_WITHOUT = `SELECT u.id, u.email, u.name, u.is_admin, u.grade_id, u.profile_json, u.consents_json, u.created_at, s.expires_at, s.token AS session_key
+     FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token IN (?, ?)`;
   if (__lastLoginColMissing) {
-    row = await env.DB.prepare(SQL_WITHOUT).bind(token).first();
+    row = await env.DB.prepare(SQL_WITHOUT).bind(digest, token).first();
   } else {
     try {
-      row = await env.DB.prepare(SQL_WITH).bind(token).first();
+      row = await env.DB.prepare(SQL_WITH).bind(digest, token).first();
     } catch (e) {
       __lastLoginColMissing = true;
       try { console.warn('[getCurrentUser] last_login_at column missing — falling back permanently this worker', e?.message || e); } catch (e) { console.warn("[bgnj:best-effort]", e?.message || e); }
-      row = await env.DB.prepare(SQL_WITHOUT).bind(token).first();
+      row = await env.DB.prepare(SQL_WITHOUT).bind(digest, token).first();
     }
   }
   if (!row) return null;
   if (Number(row.expires_at) < Date.now()) {
-    await env.DB.prepare("DELETE FROM sessions WHERE token = ?").bind(token).run();
+    await env.DB.prepare("DELETE FROM sessions WHERE token IN (?, ?)").bind(digest, token).run();
     return null;
+  }
+  if (row.session_key === token) {
+    // 옛 평문 세션 → 다이제스트로 승격(한 번만 일어난다).
+    await env.DB.prepare("UPDATE sessions SET token = ? WHERE token = ?").bind(digest, token).run();
   }
   // 슈퍼 관리자 강제 동기화 — 매 세션 조회 시점에 권한 확정.
   let isAdmin = !!row.is_admin;
@@ -454,7 +467,7 @@ const handleAuthSignup = async (req, env) => {
   const ttl = Number(env.SESSION_TTL_SECONDS || 2592000);
   await env.DB.prepare(
     `INSERT INTO sessions (token, user_id, expires_at, created_at) VALUES (?, ?, ?, ?)`
-  ).bind(token, id, Date.now() + ttl * 1000, nowIso()).run();
+  ).bind(await sessionDigest(token), id, Date.now() + ttl * 1000, nowIso()).run();
 
   return { token, ttl, user: { id, email, name, isAdmin: !!isAdmin, gradeId } };
 };
@@ -506,7 +519,7 @@ const handleAuthLogin = async (req, env) => {
   const ttl = Number(env.SESSION_TTL_SECONDS || 2592000);
   await env.DB.prepare(
     `INSERT INTO sessions (token, user_id, expires_at, created_at) VALUES (?, ?, ?, ?)`
-  ).bind(token, row.id, Date.now() + ttl * 1000, nowIso()).run();
+  ).bind(await sessionDigest(token), row.id, Date.now() + ttl * 1000, nowIso()).run();
   // v00.261 — 로그인 성공 시 last_login_at 갱신. 관리자 회원 탭 노출용.
   // 처방침에 '접속 기록(마지막 접속일시)' 수집 명시 (data.js 기본 텍스트).
   // v00.262.006 — schema-v10 미적용 환경에서 매 로그인마다 UPDATE 실패 + catch 빈도 ↑.
@@ -526,7 +539,7 @@ const handleAuthLogin = async (req, env) => {
 
 const handleAuthLogout = async (req, env) => {
   const token = readSessionToken(req);
-  if (token) await env.DB.prepare("DELETE FROM sessions WHERE token = ?").bind(token).run();
+  if (token) await env.DB.prepare("DELETE FROM sessions WHERE token IN (?, ?)").bind(await sessionDigest(token), token).run();
   return { ok: true };
 };
 
@@ -1997,7 +2010,7 @@ const handleMePassword = async (req, env) => {
   await env.DB.prepare(
     "UPDATE users SET password_hash = ?, password_salt = ? WHERE id = ?"
   ).bind(hash, salt, user.id).run();
-  const revoked = await revokeOtherSessions(env, user.id, readSessionToken(req));
+  const revoked = await revokeOtherSessions(env, user.id, await sessionDigest(readSessionToken(req)));
   // 감사 로그.
   await auditWrite(env, user.email || user.id, "auth.password_change", user.id, { revokedSessions: revoked }, clientIp(req));
   return { ok: true };

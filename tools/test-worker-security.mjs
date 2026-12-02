@@ -10,6 +10,7 @@
 //
 // 전제: workers/ 에 npm ci (wrangler ^4.124). 로컬 상태(.wrangler/state)는 매번 지우고 다시 만든다.
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -265,6 +266,28 @@ test('admin_demote_revokes_all', async () => {
   const res = await api('PATCH', `/api/admin/users/${target.user.id}`, { body: { isAdmin: false }, cookie: boss.cookie });
   assert.equal(res.status, 200, await res.clone().text());
   assert.equal(await meUser(target.cookie), null);
+});
+
+// D1 — 세션 토큰은 SHA-256 으로 저장(발견 9). 옛 평문 행은 첫 사용 때 해시로 바꾼다(기존 로그인 유지).
+const sha256 = (t) => createHash('sha256').update(t).digest('hex');
+const sessionRows = (userId) => d1(`SELECT token FROM sessions WHERE user_id = '${userId}'`);
+test('session_stored_hashed', async () => {
+  const { cookie, user } = await signup();
+  const rows = sessionRows(user.id);
+  assert.equal(rows.length, 1);
+  assert.notEqual(rows[0].token, cookie);
+  assert.equal(rows[0].token, sha256(cookie));
+  assert.ok(await meUser(cookie), 'hashed session still authenticates');
+});
+test('legacy_plain_session_upgraded', async () => {
+  const { user } = await signup();
+  const plain = 'legacy-' + 'a'.repeat(58);
+  d1(`INSERT INTO sessions (token, user_id, expires_at, created_at) VALUES ('${plain}', '${user.id}', ${Date.now() + 86400000}, '${new Date().toISOString()}')`);
+  assert.ok(await meUser(plain), 'legacy plaintext token still works once');
+  const tokens = sessionRows(user.id).map((r) => r.token);
+  assert.ok(tokens.includes(sha256(plain)), 'row upgraded to digest');
+  assert.ok(!tokens.includes(plain), 'plaintext gone');
+  assert.ok(await meUser(plain), 'still works after upgrade');
 });
 
 // ── 실행 ─────────────────────────────────────────────────────────────────────
