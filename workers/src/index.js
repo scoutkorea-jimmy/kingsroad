@@ -1551,6 +1551,7 @@ const handleAdminUserPatch = async (req, env, id) => {
     : null;
   args.push(id);
   await env.DB.prepare(`UPDATE users SET ${fields.join(", ")} WHERE id = ?`).bind(...args).run();
+  if (("isAdmin" in body && !body.isAdmin) || ("suspended" in body && body.suspended)) await revokeOtherSessions(env, id);
   if ("gradeId" in body && body.gradeId && body.gradeId !== beforeGrade) {
     // ⚠ grades_kv 는 label/level/color 를 **정식 컬럼**으로 갖는다(data_json 이 아니다).
     //   이름을 잘못 짚으면 'no such column' 으로 등급 변경 자체가 500 이 된다.
@@ -1967,6 +1968,14 @@ const handleMePatch = async (req, env) => {
 
 // v00.201 — 본인 비밀번호 변경. 현재 비번 검증 후 새 비번 hash 저장.
 // P1 #3 사용자 요청 '마이페이지 프로필/비번 변경 UI'.
+// 2026-12-02 발견 9 — 비밀번호를 바꿔도, 관리자에서 내려도 다른 기기의 세션이 그대로 살아 있었다.
+const revokeOtherSessions = async (env, userId, keepToken = null) => {
+  const r = keepToken
+    ? await env.DB.prepare("DELETE FROM sessions WHERE user_id = ? AND token <> ?").bind(userId, keepToken).run()
+    : await env.DB.prepare("DELETE FROM sessions WHERE user_id = ?").bind(userId).run();
+  return r?.meta?.changes || 0;
+};
+
 const handleMePassword = async (req, env) => {
   const user = await requireUser(req, env);
   const body = await req.json().catch(() => ({}));
@@ -1988,8 +1997,9 @@ const handleMePassword = async (req, env) => {
   await env.DB.prepare(
     "UPDATE users SET password_hash = ?, password_salt = ? WHERE id = ?"
   ).bind(hash, salt, user.id).run();
+  const revoked = await revokeOtherSessions(env, user.id, readSessionToken(req));
   // 감사 로그.
-  await auditWrite(env, user.email || user.id, "auth.password_change", user.id, null, clientIp(req));
+  await auditWrite(env, user.email || user.id, "auth.password_change", user.id, { revokedSessions: revoked }, clientIp(req));
   return { ok: true };
 };
 

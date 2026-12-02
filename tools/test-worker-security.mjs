@@ -247,6 +247,26 @@ test('audit_create_admin_201', async () => {
   assert.equal(res.status, 201);
 });
 
+const meUser = async (cookie) => (await (await api('GET', '/api/auth/me', { cookie })).json()).user; // /api/auth/me 는 비로그인도 200 + user:null
+// B6 — 비밀번호 변경은 현재 세션만 남기고 회수, 관리자 강등·정지는 전부 회수(발견 9 일부).
+test('password_change_revokes_other_sessions', async () => {
+  const { email, password } = await signup();
+  const a = cookieOf(await login(email, password)) ;
+  const bRes = await login(email, password); const b = cookieOf(bRes) || (await bRes.json()).token;
+  const ch = await api('PATCH', '/api/me/password', { body: { currentPassword: password, newPassword: 'newpw123456' }, cookie: a });
+  assert.equal(ch.status, 200, await ch.clone().text());
+  assert.equal(await meUser(b), null);
+  assert.ok(await meUser(a), 'current session kept');
+});
+test('admin_demote_revokes_all', async () => {
+  const boss = await signup(); makeAdmin(boss.email);
+  const target = await signup(); makeAdmin(target.email);
+  assert.ok(await meUser(target.cookie));
+  const res = await api('PATCH', `/api/admin/users/${target.user.id}`, { body: { isAdmin: false }, cookie: boss.cookie });
+  assert.equal(res.status, 200, await res.clone().text());
+  assert.equal(await meUser(target.cookie), null);
+});
+
 // ── 실행 ─────────────────────────────────────────────────────────────────────
 await startDev(PORT, { ALLOWED_ORIGINS: ORIGIN, SUPER_ADMIN_EMAILS: SUPER_ADMIN, ADMIN_BOOTSTRAP_EMAIL: 'admin@admin.admin' });
 let failed = 0, ran = 0;

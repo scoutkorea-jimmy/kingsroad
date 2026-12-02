@@ -408,7 +408,7 @@
 
   // data.js
   window.BGNJ_VERSION = {
-    version: "00.320.004",
+    version: "00.320.006",
     build: "2026.12.02",
     channel: "preview"
   };
@@ -4254,7 +4254,7 @@
   window.BGNJ_AUDIT = {
     _cache: [],
     log({ action, target, details } = {}) {
-      var _a, _b, _c;
+      var _a, _b, _c, _d, _e, _f;
       const entry = {
         id: `audit-local-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
         action: String(action || "").trim(),
@@ -4265,7 +4265,7 @@
       };
       this._cache = [entry, ...this._cache].slice(0, 500);
       try {
-        window.BGNJ_API.admin.audit.create({ action: entry.action, target: entry.target, details: entry.details }).catch(() => {
+        if ((_f = (_e = (_d = window.BGNJ_AUTH) == null ? void 0 : _d._readCache) == null ? void 0 : _e.call(_d)) == null ? void 0 : _f.isAdmin) window.BGNJ_API.admin.audit.create({ action: entry.action, target: entry.target, details: entry.details }).catch(() => {
         });
       } catch (e) {
         console.warn("[BGNJ] \uC11C\uBC84 \uC870\uD68C \uC2E4\uD328 \u2014 \uAE30\uC874 \uCE90\uC2DC \uC720\uC9C0:", (e == null ? void 0 : e.message) || e);
