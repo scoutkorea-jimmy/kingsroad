@@ -70,7 +70,7 @@ const startDev = async (port, vars, persist = STATE) => {
   children.push(child);
   for (let i = 0; i < 60; i++) {
     await new Promise((r) => setTimeout(r, 1000));
-    try { const res = await fetch(`http://127.0.0.1:${port}/api/categories`); if (res.status < 500) return child; } catch {}
+    try { await fetch(`http://127.0.0.1:${port}/api/categories`); return child; } catch {}
     if (child.exitCode !== null) break;
   }
   throw new Error(`wrangler dev :${port} 기동 실패\n${log.slice(-1500)}`);
@@ -133,6 +133,40 @@ test('csrf_missing_origin_post_403', async () => {
 test('cors_localhost_denied_by_default', async () => {
   const res = await api('OPTIONS', '/api/posts', { origin: 'http://localhost:3000' });
   assert.equal(res.headers.get('access-control-allow-origin'), null);
+});
+
+// B2 — Origin·Content-Type 검사. 호출자 조사(2026-12-02): 브라우저 외 POST 호출자 없음(tools/*.mjs 는 GET 만),
+//   sendBeacon 은 application/json Blob(data.js), FormData 업로드만 multipart, 본문 없는 DELETE 는 Content-Type 없음.
+test('csrf_allowed_origin_json_passes', async () => {
+  const res = await api('POST', '/api/auth/signup', { body: { email: `ok${Date.now()}@test.local`, password: 'pw123456', name: 'ok' } });
+  assert.ok(res.status === 200 || res.status === 201, `status ${res.status}`);
+});
+test('csrf_text_plain_json_endpoint_415', async () => {
+  const { cookie } = await signup();
+  const res = await api('POST', '/api/posts', { type: 'text/plain', body: '{"title":"t","content":"c"}', cookie });
+  assert.equal(res.status, 415);
+});
+test('csrf_beacon_json_pageview_ok', async () => {
+  const res = await api('POST', '/api/analytics/page-view', { type: 'application/json', body: '{"route":"/"}' });
+  assert.equal(res.status, 200);
+});
+test('csrf_pageview_text_plain_415', async () => {
+  const res = await api('POST', '/api/analytics/page-view', { type: 'text/plain', body: '{"route":"/"}' });
+  assert.equal(res.status, 415);
+});
+test('csrf_upload_multipart_passes', async () => {
+  const res = await upload(null, { name: 'a.jpg', mime: 'image/jpeg' });
+  assert.equal(res.status, 401); // 미로그인 — 형식 검사(415)가 아니라 인증에서 멈춰야 한다
+});
+test('csrf_bodyless_delete_passes_origin_check', async () => {
+  const { cookie } = await signup();
+  const res = await api('DELETE', '/api/posts/nope', { body: undefined, cookie });
+  assert.notEqual(res.status, 403); assert.notEqual(res.status, 415);
+});
+test('cors_localhost_allowed_with_flag', async () => {
+  await startDev(8798, { ALLOWED_ORIGINS: ORIGIN, ALLOW_LOCAL_DEV: '1' }, STATE + '-flag');
+  const res = await api('OPTIONS', '/api/posts', { origin: 'http://localhost:3000', base: 'http://127.0.0.1:8798' });
+  assert.equal(res.headers.get('access-control-allow-origin'), 'http://localhost:3000');
 });
 
 // ── 실행 ─────────────────────────────────────────────────────────────────────

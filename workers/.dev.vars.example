@@ -1,0 +1,2 @@
+# wrangler dev 전용 — 복사해서 .dev.vars 로 쓴다(.gitignore). 운영에는 넣지 않는다.
+ALLOW_LOCAL_DEV=1

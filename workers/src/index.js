@@ -58,15 +58,39 @@ const _withPublicCache = (resp, seconds) => {
   return resp;
 };
 
-const isLocalDevOrigin = (origin) => {
-  // 로컬 개발 환경(127.0.0.1 / localhost) 의 임의 포트 자동 허용.
-  // VS Code Live Server(5500), Vite(5173), Python http.server(8000) 등 임시 포트 대응.
+const isLocalDevOrigin = (origin, env) => {
+  // 로컬 개발 환경(127.0.0.1 / localhost) 의 임의 포트 허용 — **ALLOW_LOCAL_DEV=1 일 때만**.
+  //   wrangler dev 는 workers/.dev.vars 에서 읽는다(.dev.vars.example 참고). 운영에는 이 변수가 없다.
+  //   2026-12-02 보안점검: 운영이 localhost origin 에 credentials 를 허용하고 있었다(발견 11).
+  if (String(env?.ALLOW_LOCAL_DEV || "") !== "1") return false;
   return /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin || "");
 };
 
-const corsHeaders = (origin, env) => {
+const isAllowedOrigin = (origin, env) => {
   const allowed = (env.ALLOWED_ORIGINS || "").split(",").map((s) => s.trim()).filter(Boolean);
-  const ok = allowed.includes(origin) || allowed.includes("*") || isLocalDevOrigin(origin);
+  return !!origin && (allowed.includes(origin) || allowed.includes("*") || isLocalDevOrigin(origin, env));
+};
+
+// 2026-12-02 보안점검 발견 1 — CSRF. 세션 쿠키가 SameSite=None 이라 외부 사이트의 단순 POST(text/plain·multipart)
+//   가 preflight 없이 쿠키와 함께 들어왔다. CORS 는 응답을 읽지 못하게 할 뿐 **요청 실행을 막지 않는다.**
+//   그래서 상태를 바꾸는 모든 요청은 ① Origin 이 허용 목록에 있어야 하고 ② 본문이 있으면 그 경로가 받는
+//   Content-Type 이어야 한다(브라우저는 Origin 을 위조하지 못하고, JSON 본문은 단순 요청이 될 수 없다).
+const WRITE_CONTENT_TYPES = {
+  "/api/media/upload": ["multipart/form-data"],
+};
+const assertWriteAllowed = (req, env, pathname) => {
+  if (req.method === "GET" || req.method === "HEAD" || req.method === "OPTIONS") return;
+  if (!isAllowedOrigin(req.headers.get("Origin") || "", env)) {
+    throw new HttpError(403, "허용되지 않은 출처의 요청입니다.");
+  }
+  const ct = (req.headers.get("Content-Type") || "").split(";")[0].trim().toLowerCase();
+  if (!ct) return; // 본문 없는 DELETE/POST — Origin 검사로 충분
+  const accepted = WRITE_CONTENT_TYPES[pathname] || ["application/json"];
+  if (!accepted.includes(ct)) throw new HttpError(415, "지원하지 않는 요청 형식입니다.");
+};
+
+const corsHeaders = (origin, env) => {
+  const ok = isAllowedOrigin(origin, env);
   const h = new Headers();
   if (ok && origin) h.set("Access-Control-Allow-Origin", origin);
   h.set("Vary", "Origin");
@@ -4179,6 +4203,7 @@ export default {
       return new Response(null, { status: 204, headers: corsHeaders(origin, env) });
     }
     try {
+      assertWriteAllowed(req, env, new URL(req.url).pathname);
       const resp = await route(req, env);
       return withCors(resp, origin, env);
     } catch (err) {

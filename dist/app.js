@@ -408,7 +408,7 @@
 
   // data.js
   window.BGNJ_VERSION = {
-    version: "00.320.000",
+    version: "00.320.001",
     build: "2026.10.06",
     channel: "preview"
   };
@@ -11532,7 +11532,11 @@ PNG \uB294 JPG \uB85C \uBC14\uB01D\uB2C8\uB2E4.` : ""),
       Promise.resolve((_b2 = (_a2 = window.BGNJ_TOURS) == null ? void 0 : _a2.refresh) == null ? void 0 : _b2.call(_a2, { includeHidden: true })).finally(() => refresh());
       const onR = () => refresh();
       window.addEventListener("bgnj-tours-refresh", onR);
-      return () => window.removeEventListener("bgnj-tours-refresh", onR);
+      window.addEventListener("bgnj-site-content-refresh", onR);
+      return () => {
+        window.removeEventListener("bgnj-tours-refresh", onR);
+        window.removeEventListener("bgnj-site-content-refresh", onR);
+      };
     }, []);
     const [selectedIdx, setSelectedIdx] = React.useState(0);
     const [bucket, setBucket] = React.useState("upcoming");
@@ -13820,7 +13824,11 @@ PNG \uB294 JPG \uB85C \uBC14\uB01D\uB2C8\uB2E4.` : ""),
       Promise.resolve((_b2 = (_a2 = window.BGNJ_LECTURES) == null ? void 0 : _a2.refresh) == null ? void 0 : _b2.call(_a2, { includeHidden: true })).finally(() => refresh());
       const onR = () => refresh();
       window.addEventListener("bgnj-lectures-refresh", onR);
-      return () => window.removeEventListener("bgnj-lectures-refresh", onR);
+      window.addEventListener("bgnj-site-content-refresh", onR);
+      return () => {
+        window.removeEventListener("bgnj-lectures-refresh", onR);
+        window.removeEventListener("bgnj-site-content-refresh", onR);
+      };
     }, []);
     const _now = Date.now();
     const _yesterday = _now - 864e5;
