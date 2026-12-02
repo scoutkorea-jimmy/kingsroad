@@ -381,7 +381,7 @@
 
   // data.js
   window.BGNJ_VERSION = {
-    version: "00.321.002",
+    version: "00.321.003",
     build: "2026.12.02",
     channel: "preview"
   };
@@ -15242,7 +15242,7 @@ PNG \uB294 JPG \uB85C \uBC14\uB01D\uB2C8\uB2E4.` : ""),
         setSaving(false);
       }
     };
-    return /* @__PURE__ */ React.createElement("article", { className: "card" }, /* @__PURE__ */ React.createElement("div", { className: "mono gold", style: { fontSize: 10, letterSpacing: "0.22em", marginBottom: 10 } }, "PASSWORD CHANGE"), /* @__PURE__ */ React.createElement("h3", { className: "ko-serif", style: { fontSize: 22, marginBottom: 16 } }, "\uBE44\uBC00\uBC88\uD638 \uBCC0\uACBD"), /* @__PURE__ */ React.createElement("p", { className: "dim", style: { fontSize: 12, lineHeight: 1.7, marginBottom: 18 } }, "\uD604\uC7AC \uBE44\uBC00\uBC88\uD638 \uD655\uC778 \uD6C4 \uC0C8 \uBE44\uBC00\uBC88\uD638\uB85C \uBCC0\uACBD\uD569\uB2C8\uB2E4. \uC0C8 \uBE44\uBC00\uBC88\uD638\uB294 6\uC790 \uC774\uC0C1 \uAD8C\uC7A5."), /* @__PURE__ */ React.createElement("form", { onSubmit: submit, style: { display: "grid", gap: 14 }, autoComplete: "off" }, /* @__PURE__ */ React.createElement("div", { className: "field", style: { margin: 0 } }, /* @__PURE__ */ React.createElement("label", { className: "field-label", htmlFor: "pw-current" }, "\uD604\uC7AC \uBE44\uBC00\uBC88\uD638"), /* @__PURE__ */ React.createElement(
+    return /* @__PURE__ */ React.createElement("article", { className: "card" }, /* @__PURE__ */ React.createElement("div", { className: "mono gold", style: { fontSize: 10, letterSpacing: "0.22em", marginBottom: 10 } }, "PASSWORD CHANGE"), /* @__PURE__ */ React.createElement("h3", { className: "ko-serif", style: { fontSize: 22, marginBottom: 16 } }, "\uBE44\uBC00\uBC88\uD638 \uBCC0\uACBD"), /* @__PURE__ */ React.createElement("p", { className: "dim", style: { fontSize: 12, lineHeight: 1.7, marginBottom: 18 } }, "\uD604\uC7AC \uBE44\uBC00\uBC88\uD638 \uD655\uC778 \uD6C4 \uC0C8 \uBE44\uBC00\uBC88\uD638\uB85C \uBCC0\uACBD\uD569\uB2C8\uB2E4. \uC0C8 \uBE44\uBC00\uBC88\uD638\uB294 8\uC790 \uC774\uC0C1 \uAD8C\uC7A5."), /* @__PURE__ */ React.createElement("form", { onSubmit: submit, style: { display: "grid", gap: 14 }, autoComplete: "off" }, /* @__PURE__ */ React.createElement("div", { className: "field", style: { margin: 0 } }, /* @__PURE__ */ React.createElement("label", { className: "field-label", htmlFor: "pw-current" }, "\uD604\uC7AC \uBE44\uBC00\uBC88\uD638"), /* @__PURE__ */ React.createElement(
       "input",
       {
         id: "pw-current",
@@ -15253,7 +15253,7 @@ PNG \uB294 JPG \uB85C \uBC14\uB01D\uB2C8\uB2E4.` : ""),
         onChange: (e) => setCurrentPassword(e.target.value),
         required: true
       }
-    )), /* @__PURE__ */ React.createElement("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 } }, /* @__PURE__ */ React.createElement("div", { className: "field", style: { margin: 0 } }, /* @__PURE__ */ React.createElement("label", { className: "field-label", htmlFor: "pw-new" }, "\uC0C8 \uBE44\uBC00\uBC88\uD638 (6\uC790 \uC774\uC0C1)"), /* @__PURE__ */ React.createElement(
+    )), /* @__PURE__ */ React.createElement("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 } }, /* @__PURE__ */ React.createElement("div", { className: "field", style: { margin: 0 } }, /* @__PURE__ */ React.createElement("label", { className: "field-label", htmlFor: "pw-new" }, "\uC0C8 \uBE44\uBC00\uBC88\uD638 (8\uC790 \uC774\uC0C1)"), /* @__PURE__ */ React.createElement(
       "input",
       {
         id: "pw-new",
@@ -15262,7 +15262,7 @@ PNG \uB294 JPG \uB85C \uBC14\uB01D\uB2C8\uB2E4.` : ""),
         autoComplete: "new-password",
         value: newPassword,
         onChange: (e) => setNewPassword(e.target.value),
-        minLength: 6,
+        minLength: 8,
         required: true
       }
     )), /* @__PURE__ */ React.createElement("div", { className: "field", style: { margin: 0 } }, /* @__PURE__ */ React.createElement("label", { className: "field-label", htmlFor: "pw-confirm" }, "\uC0C8 \uBE44\uBC00\uBC88\uD638 \uD655\uC778"), /* @__PURE__ */ React.createElement(
@@ -15274,7 +15274,7 @@ PNG \uB294 JPG \uB85C \uBC14\uB01D\uB2C8\uB2E4.` : ""),
         autoComplete: "new-password",
         value: confirm,
         onChange: (e) => setConfirm(e.target.value),
-        minLength: 6,
+        minLength: 8,
         required: true,
         style: { borderColor: confirm && newPassword !== confirm ? "var(--danger)" : void 0 }
       }

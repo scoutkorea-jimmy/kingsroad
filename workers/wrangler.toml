@@ -12,6 +12,9 @@ account_id = "b8cc5609b10c4df5b8e31aec570937b8"
 # 실제로 이 줄이 없어서 배포 직후 옛 주소가 404 가 되며 사이트가 끊겼다(2026-08-21, 약 1분).
 # 옛 주소를 문 브라우저가 남아 있는 한 절대 지우면 안 된다.
 workers_dev = true
+# 2026-12-02 보안점검: 끄려 했으나 운영 D1 본문 161건(글 81·칼럼 71·책 6·사이트 콘텐츠 3)이 옛 주소의 /api/media/* 이미지를
+# 가리킨다. 그래서 주소는 살려 두고 코드가 **미디어 GET 만 api.bgnj.net 으로 301**, 나머지 API 는 410 으로 닫는다(LEGACY_HOSTS).
+# 본문 URL 을 api.bgnj.net 으로 일괄 치환(데이터 수정)한 뒤에야 false 로 바꿀 수 있다 — 지미 결정 사항.
 
 [[routes]]
 pattern = "api.bgnj.net"
@@ -32,6 +35,8 @@ bucket_name = "banginoja-media"
 # 옛 http:// 항목은 SSL 미도입 시기 임시 허용이었음 (v00.064~v00.108). 이제 SSL 활성화 후 차단.
 # 만약 SSL 미도입 환경 (예: 로컬 IP 직접 접근) 이면 isLocalDevOrigin 로직이 자동 허용.
 ALLOWED_ORIGINS = "https://bgnj.net,https://www.bgnj.net,https://scoutkorea-jimmy.github.io"
+# 옛 API 호스트 — 미디어 GET 은 api.bgnj.net 으로 301, 그 밖의 요청은 410. 콤마 구분.
+LEGACY_HOSTS = "banginoja-api.scoutkorea.workers.dev"
 SESSION_TTL_SECONDS = "2592000"
 # 이 이메일로 회원가입하면 자동으로 is_admin=1로 등록된다 (한 번만 가능 — 두 번째 가입 시도는 409).
 # 테스트용 placeholder. 이미 admin 등록 완료 — 부트스트랩 비활성 상태.

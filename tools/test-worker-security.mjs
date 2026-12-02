@@ -306,6 +306,36 @@ test('login_response_has_no_token', async () => {
   assert.ok(j.user && j.user.email === email);
 });
 
+// D5 — 비밀번호 최소 8자(가입·변경만, 기존 사용자 영향 없음).
+test('signup_password_7_chars_400', async () => {
+  const res = await api('POST', '/api/auth/signup', { body: { email: `p7-${Date.now()}@test.local`, password: 'abcdefg', name: 'p7' } });
+  assert.equal(res.status, 400);
+});
+test('password_change_7_chars_400', async () => {
+  const { cookie, password } = await signup();
+  const res = await api('PATCH', '/api/me/password', { body: { currentPassword: password, newPassword: 'abcdefg' }, cookie });
+  assert.equal(res.status, 400);
+});
+
+// D3 — 옛 workers.dev 호스트: 본문 161건이 그 주소의 이미지를 가리키므로 끄지 않고, 미디어 GET 만 api.bgnj.net 으로 301, 나머지는 410.
+//   wrangler dev 는 요청 host 를 wrangler.toml 의 route(api.bgnj.net)로 바꿔 보여 준다(실측). 그래서 세 번째 인스턴스(8797)에만
+//   LEGACY_HOSTS=api.bgnj.net 을 줘 그 인스턴스의 모든 요청이 '옛 호스트' 경로를 타게 한다.
+const LEGACY = 'http://127.0.0.1:8797';
+test('legacy_host_media_redirects_301', async () => {
+  await startDev(8797, { ALLOWED_ORIGINS: ORIGIN, LEGACY_HOSTS: 'api.bgnj.net' }, STATE + '-legacy');
+  const res = await api('GET', '/api/media/post-images/x.jpg?w=1', { origin: null, base: LEGACY });
+  assert.equal(res.status, 301);
+  // wrangler dev 프록시가 Location 의 호스트를 로컬 주소로 되돌려 쓴다(실측) → 경로·쿼리만 본다. 운영 호스트는 배포 후 curl 로 확인.
+  const loc = new URL(res.headers.get('location'));
+  assert.equal(loc.pathname + loc.search, '/api/media/post-images/x.jpg?w=1');
+});
+test('legacy_host_api_410', async () => {
+  const res = await api('GET', '/api/categories', { origin: null, base: LEGACY });
+  assert.equal(res.status, 410);
+  const post = await api('POST', '/api/auth/login', { body: { email: 'a@b.c', password: 'x' }, base: LEGACY });
+  assert.equal(post.status, 410);
+});
+
 // ── 실행 ─────────────────────────────────────────────────────────────────────
 await startDev(PORT, { ALLOWED_ORIGINS: ORIGIN, SUPER_ADMIN_EMAILS: SUPER_ADMIN, ADMIN_BOOTSTRAP_EMAIL: 'admin@admin.admin' });
 let failed = 0, ran = 0;

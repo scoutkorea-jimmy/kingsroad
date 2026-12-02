@@ -419,9 +419,9 @@ const handleAuthSignup = async (req, env) => {
     await recordAttempt(env, email, ip, false);
     throw new HttpError(400, "이름을 입력해 주세요.");
   }
-  if (password.length < 6) {
+  if (password.length < 8) {
     await recordAttempt(env, email, ip, false);
-    throw new HttpError(400, "비밀번호는 6자 이상이어야 합니다.");
+    throw new HttpError(400, "비밀번호는 8자 이상이어야 합니다.");
   }
 
   const exists = await env.DB.prepare("SELECT 1 FROM users WHERE email = ?").bind(email).first();
@@ -1993,8 +1993,8 @@ const handleMePassword = async (req, env) => {
   const body = await req.json().catch(() => ({}));
   const currentPassword = String(body.currentPassword || "");
   const newPassword = String(body.newPassword || "");
-  if (newPassword.length < 6) {
-    throw new HttpError(400, "새 비밀번호는 6자 이상이어야 합니다.");
+  if (newPassword.length < 8) {
+    throw new HttpError(400, "새 비밀번호는 8자 이상이어야 합니다.");
   }
   if (currentPassword === newPassword) {
     throw new HttpError(400, "현재 비밀번호와 다른 비밀번호를 입력해 주세요.");
@@ -4243,11 +4243,21 @@ const route = async (req, env) => {
 export default {
   async fetch(req, env) {
     const origin = req.headers.get("Origin") || "";
+    // 2026-12-02 — 옛 workers.dev 호스트(LEGACY_HOSTS): 본문 161건이 아직 그 주소의 이미지를 가리킨다.
+    //   미디어 GET 만 api.bgnj.net 으로 301, 그 밖의 API 는 410 — 옛 주소로는 로그인·쓰기가 더는 안 된다.
+    const url = new URL(req.url);
+    const legacyHosts = String(env.LEGACY_HOSTS || "").split(",").map((s) => s.trim()).filter(Boolean);
+    if (legacyHosts.includes(url.host)) {
+      if (req.method === "GET" && url.pathname.startsWith("/api/media/")) {
+        return Response.redirect(`https://api.bgnj.net${url.pathname}${url.search}`, 301);
+      }
+      return json({ error: "이 주소는 종료되었습니다. https://api.bgnj.net 을 사용해 주세요." }, { status: 410 });
+    }
     if (req.method === "OPTIONS") {
       return new Response(null, { status: 204, headers: corsHeaders(origin, env) });
     }
     try {
-      assertWriteAllowed(req, env, new URL(req.url).pathname);
+      assertWriteAllowed(req, env, url.pathname);
       const resp = await route(req, env);
       return withCors(resp, origin, env);
     } catch (err) {

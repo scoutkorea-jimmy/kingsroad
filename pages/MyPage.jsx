@@ -662,7 +662,7 @@ const PasswordChangeForm = () => {
       <div className="mono gold" style={{ fontSize: 10, letterSpacing: '0.22em', marginBottom: 10 }}>PASSWORD CHANGE</div>
       <h3 className="ko-serif" style={{ fontSize: 22, marginBottom: 16 }}>비밀번호 변경</h3>
       <p className="dim" style={{ fontSize: 12, lineHeight: 1.7, marginBottom: 18 }}>
-        현재 비밀번호 확인 후 새 비밀번호로 변경합니다. 새 비밀번호는 6자 이상 권장.
+        현재 비밀번호 확인 후 새 비밀번호로 변경합니다. 새 비밀번호는 8자 이상 권장.
       </p>
       <form onSubmit={submit} style={{ display: 'grid', gap: 14 }} autoComplete="off">
         <div className="field" style={{ margin: 0 }}>
@@ -673,16 +673,16 @@ const PasswordChangeForm = () => {
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
           <div className="field" style={{ margin: 0 }}>
-            <label className="field-label" htmlFor="pw-new">새 비밀번호 (6자 이상)</label>
+            <label className="field-label" htmlFor="pw-new">새 비밀번호 (8자 이상)</label>
             <input id="pw-new" type="password" className="field-input"
               autoComplete="new-password"
-              value={newPassword} onChange={(e) => setNewPassword(e.target.value)} minLength={6} required/>
+              value={newPassword} onChange={(e) => setNewPassword(e.target.value)} minLength={8} required/>
           </div>
           <div className="field" style={{ margin: 0 }}>
             <label className="field-label" htmlFor="pw-confirm">새 비밀번호 확인</label>
             <input id="pw-confirm" type="password" className="field-input"
               autoComplete="new-password"
-              value={confirm} onChange={(e) => setConfirm(e.target.value)} minLength={6} required
+              value={confirm} onChange={(e) => setConfirm(e.target.value)} minLength={8} required
               style={{ borderColor: confirm && newPassword !== confirm ? 'var(--danger)' : undefined }}/>
             {confirm && newPassword !== confirm && (
               <div style={{ fontSize: 11, color: 'var(--danger)', marginTop: 4 }}>비밀번호가 일치하지 않습니다.</div>
