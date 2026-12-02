@@ -1,0 +1,149 @@
+#!/usr/bin/env node
+// 뱅기노자 Worker 보안 회귀 검사 (2026-12-02, 보안점검 후속)
+//
+// 로컬 D1·R2 로 `wrangler dev --local` 을 띄워 **실제 Worker 코드**에 HTTP 로 두드린다.
+// 운영에는 아무것도 보내지 않는다. 배포(wrangler deploy) 전에 반드시 0 실패.
+//
+//   node tools/test-worker-security.mjs                # 전체
+//   node tools/test-worker-security.mjs --only csrf    # 이름에 csrf 가 들어간 것만
+//   node tools/test-worker-security.mjs --dump-schema  # 운영 sqlite_master → workers/migrations/local-schema.sql 재생성(읽기만)
+//
+// 전제: workers/ 에 npm ci (wrangler ^4.124). 로컬 상태(.wrangler/state)는 매번 지우고 다시 만든다.
+import assert from 'node:assert/strict';
+import { spawn, spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const WORKERS = path.join(ROOT, 'workers');
+const STATE = path.join(WORKERS, '.wrangler', 'state-security-test');
+const PORT = 8799;
+const BASE = `http://127.0.0.1:${PORT}`;
+const ORIGIN = 'https://bgnj.net';
+const SUPER_ADMIN = 'root@test.local';
+const SCHEMA = path.join(WORKERS, 'migrations', 'local-schema.sql');
+
+const args = process.argv.slice(2);
+const only = args.includes('--only') ? args[args.indexOf('--only') + 1] : null;
+
+const wrangler = (wargs, opts = {}) => spawnSync('npx', ['wrangler', ...wargs], {
+  cwd: WORKERS, encoding: 'utf8', env: { ...process.env, WRANGLER_SEND_METRICS: 'false' }, ...opts,
+});
+
+if (args.includes('--dump-schema')) {
+  const r = wrangler(['d1', 'execute', 'banginoja-db', '--remote', '--json', '--command',
+    "SELECT name, sql FROM sqlite_master WHERE sql IS NOT NULL AND name NOT LIKE '_cf_%' AND name NOT LIKE 'sqlite_%' ORDER BY type DESC, name"]);
+  if (r.status !== 0) { console.error(r.stderr || r.stdout); process.exit(1); }
+  const rows = JSON.parse(r.stdout)[0].results;
+  const out = [
+    '-- 운영 D1(banginoja-db) sqlite_master 사본 — 데이터 없음. 로컬 테스트(tools/test-worker-security.mjs) 전용.',
+    `-- 생성: ${new Date().toISOString().slice(0, 10)}, 객체 ${rows.length}개. 재생성: tools/test-worker-security.mjs --dump-schema`, '',
+    ...rows.map((x) => x.sql.replace(/^CREATE (TABLE|INDEX|UNIQUE INDEX|TRIGGER|VIEW) /, 'CREATE $1 IF NOT EXISTS ') + ';'),
+  ];
+  fs.writeFileSync(SCHEMA, out.join('\n') + '\n');
+  console.log(`local-schema.sql: ${rows.length} objects`);
+  process.exit(0);
+}
+
+// ── 로컬 상태 초기화 ─────────────────────────────────────────────────────────
+fs.rmSync(STATE, { recursive: true, force: true });
+{
+  const r = wrangler(['d1', 'execute', 'banginoja-db', '--local', '--persist-to', STATE, '--file', SCHEMA]);
+  if (r.status !== 0) { console.error('local schema 적용 실패\n', (r.stderr || r.stdout).slice(-2000)); process.exit(1); }
+}
+const d1 = (sql) => {
+  const r = wrangler(['d1', 'execute', 'banginoja-db', '--local', '--persist-to', STATE, '--json', '--command', sql]);
+  if (r.status !== 0) throw new Error('d1 local: ' + (r.stderr || r.stdout).slice(-500));
+  return JSON.parse(r.stdout)[0].results;
+};
+
+// ── wrangler dev 기동/종료 ───────────────────────────────────────────────────
+const children = [];
+const startDev = async (port, vars, persist = STATE) => {
+  const vargs = Object.entries(vars).flatMap(([k, v]) => ['--var', `${k}:${v}`]);
+  const child = spawn('npx', ['wrangler', 'dev', '--local', '--ip', '127.0.0.1', '--port', String(port), '--persist-to', persist, '--show-interactive-dev-session=false', ...vargs],
+    { cwd: WORKERS, detached: true, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, WRANGLER_SEND_METRICS: 'false', CI: '1' } });
+  let log = '';
+  child.stdout.on('data', (d) => { log += d; });
+  child.stderr.on('data', (d) => { log += d; });
+  children.push(child);
+  for (let i = 0; i < 60; i++) {
+    await new Promise((r) => setTimeout(r, 1000));
+    try { const res = await fetch(`http://127.0.0.1:${port}/api/categories`); if (res.status < 500) return child; } catch {}
+    if (child.exitCode !== null) break;
+  }
+  throw new Error(`wrangler dev :${port} 기동 실패\n${log.slice(-1500)}`);
+};
+const stopAll = () => {
+  for (const c of children) { try { process.kill(-c.pid, 'SIGTERM'); } catch {} }
+};
+process.on('exit', stopAll);
+process.on('SIGINT', () => { stopAll(); process.exit(130); });
+
+// ── HTTP 헬퍼 (B2~D5 가 그대로 쓴다) ─────────────────────────────────────────
+// api(method, path, {origin, type, body, cookie, headers, base}) → Response
+const api = (method, p, { origin = ORIGIN, type = 'application/json', body, cookie, headers = {}, base = BASE } = {}) => {
+  const h = { ...headers };
+  if (origin) h.Origin = origin;
+  if (body !== undefined && type) h['Content-Type'] = type;
+  if (cookie) h.Cookie = `bgnj_session=${cookie}`;
+  const payload = body === undefined ? undefined : (typeof body === 'string' || body instanceof FormData || body instanceof Blob) ? body : JSON.stringify(body);
+  if (payload instanceof FormData) delete h['Content-Type'];
+  return fetch(base + p, { method, headers: h, body: payload, redirect: 'manual' });
+};
+const cookieOf = (res) => {
+  const sc = res.headers.getSetCookie?.() || [];
+  const m = sc.map((s) => /bgnj_session=([^;]+)/.exec(s)).find(Boolean);
+  return m ? m[1] : null;
+};
+let seq = 0;
+// signup(email?) → { cookie, email, password, user }
+const signup = async (email = `u${++seq}@test.local`, password = 'pw123456') => {
+  const res = await api('POST', '/api/auth/signup', { body: { email, password, name: '테스트' } });
+  if (res.status !== 200 && res.status !== 201) assert.fail(`signup ${email}: ${res.status} ${await res.text()}`);
+  const j = await res.json();
+  return { cookie: cookieOf(res) || j.token, email, password, user: j.user };
+};
+const login = async (email, password, extraHeaders = {}) =>
+  api('POST', '/api/auth/login', { body: { email, password }, headers: extraHeaders });
+const makeAdmin = (email) => d1(`UPDATE users SET is_admin = 1 WHERE email = '${email}'`);
+// upload(cookie, {name, mime, bytes, folder}) → Response
+const upload = (cookie, { name, mime = 'application/octet-stream', bytes = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]), folder = 'post-images' }) => {
+  const fd = new FormData();
+  fd.append('file', new File([bytes], name, { type: mime }));
+  fd.append('folder', folder);
+  return api('POST', '/api/media/upload', { body: fd, cookie });
+};
+
+// ── 테스트 목록 ──────────────────────────────────────────────────────────────
+const tests = [];
+const test = (name, fn) => tests.push({ name, fn });
+
+// B1 — 현재 코드에서 반드시 실패해야 하는 세 가지(2026-12-02 로컬·운영 재현).
+test('csrf_foreign_origin_post_403', async () => {
+  const res = await api('POST', '/api/analytics/page-view', { origin: 'https://evil.example', type: 'text/plain', body: '{"route":"/"}' });
+  assert.equal(res.status, 403);
+});
+test('csrf_missing_origin_post_403', async () => {
+  const { cookie } = await signup();
+  const res = await api('POST', '/api/posts', { origin: null, body: { title: 't', content: 'c' }, cookie });
+  assert.equal(res.status, 403);
+});
+test('cors_localhost_denied_by_default', async () => {
+  const res = await api('OPTIONS', '/api/posts', { origin: 'http://localhost:3000' });
+  assert.equal(res.headers.get('access-control-allow-origin'), null);
+});
+
+// ── 실행 ─────────────────────────────────────────────────────────────────────
+await startDev(PORT, { ALLOWED_ORIGINS: ORIGIN, SUPER_ADMIN_EMAILS: SUPER_ADMIN, ADMIN_BOOTSTRAP_EMAIL: 'admin@admin.admin' });
+let failed = 0, ran = 0;
+for (const t of tests) {
+  if (only && !t.name.includes(only)) continue;
+  ran += 1;
+  try { await t.fn(); console.log(`✅ ${t.name}`); }
+  catch (e) { failed += 1; console.log(`❌ ${t.name}\n   ${String(e.message || e).split('\n').join('\n   ')}`); }
+}
+stopAll();
+console.log(failed === 0 ? `\n✅ Worker 보안 검사 ${ran}개 통과` : `\n❌ ${failed}/${ran} 실패`);
+process.exit(failed === 0 ? 0 : 1);
