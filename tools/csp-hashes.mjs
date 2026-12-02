@@ -15,12 +15,9 @@ const TARGET = path.resolve(process.cwd(), 'index.html');
 const sha256Base64 = (text) =>
   `'sha256-${crypto.createHash('sha256').update(text, 'utf8').digest('base64')}'`;
 
-// CSP script-src 화이트리스트 — 외부 CDN.
+// CSP script-src 화이트리스트 — 2026-12-02 보안점검 발견 5 이후 외부 CDN 없음(React·DOMPurify 는 vendor/, Tiptap 은 dist/editor.js).
 const SCRIPT_EXTERNAL = [
   "'self'",
-  'https://unpkg.com',
-  'https://esm.sh',
-  'https://*.esm.sh',
 ];
 
 const main = () => {

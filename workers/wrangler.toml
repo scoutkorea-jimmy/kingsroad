@@ -27,7 +27,7 @@ binding = "MEDIA"
 bucket_name = "banginoja-media"
 
 [vars]
-# localhost / 127.0.0.1 의 임의 포트는 코드 측에서 자동 허용(isLocalDevOrigin).
+# localhost / 127.0.0.1 origin 은 2026-12-02 부터 운영에서 허용하지 않는다(발견 11). 로컬 개발은 `wrangler dev` + .dev.vars 의 ALLOW_LOCAL_DEV=1 (.dev.vars.example).
 # v00.109 — HTTP origin 제거 (보안 audit MEDIUM). HTTPS 만 허용.
 # 옛 http:// 항목은 SSL 미도입 시기 임시 허용이었음 (v00.064~v00.108). 이제 SSL 활성화 후 차단.
 # 만약 SSL 미도입 환경 (예: 로컬 IP 직접 접근) 이면 isLocalDevOrigin 로직이 자동 허용.

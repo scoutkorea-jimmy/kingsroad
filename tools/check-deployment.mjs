@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 const root = new URL('../', import.meta.url);
 const manifest = JSON.parse(await fs.readFile(new URL('version.json', root), 'utf8'));
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
-const paths = ['version.json', 'index.html', 'community/index.html', 'dist/app.js', 'dist/admin.js', 'dist/heic.js', 'dist/heic-worker.js', 'dist/heic.LICENSE.txt'];
+const paths = ['version.json', 'index.html', 'community/index.html', 'dist/app.js', 'dist/admin.js', 'dist/heic.js', 'dist/heic-worker.js', 'dist/heic.LICENSE.txt', 'dist/editor.js', 'vendor/react.production.min.js', 'vendor/react-dom.production.min.js', 'vendor/purify.min.js'];
 // 2026-12-02 — 내부 문서·Worker 소스는 운영에 있으면 안 된다(.pages-exclude). 404 가 아니면 배포 실패.
 const mustBe404 = ['rules/handoff/ACTIVE.md', 'workers/src/index.js', 'workers/wrangler.toml', 'PROJECT_CONTEXT.md', 'tools/check-all.mjs'];
 await Promise.all(mustBe404.map(async path => {

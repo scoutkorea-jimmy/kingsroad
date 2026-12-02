@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="description" content="걸어서 독립운동 속으로 — 걸어서 만나는 독립운동의 자취 — 여행 감상문을 나눕니다 연재 28편.">
+<meta name="description" content="걸어서 독립운동 속으로 — 걸어서 만나는 독립운동의 자취 — 여행 감상문을 나눕니다 연재 59편.">
 <meta name="naver-site-verification" content="f4ca5d0c2e615c970b73c30963623a4467e8581d" />
 <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0F172A" media="(prefers-color-scheme: dark)">
@@ -20,15 +20,15 @@
        (정적 호스팅 환경 — server-side nonce 주입 불가 → SHA-256 hash 가 표준 해법.)
      · style-src — Tiptap 의 inline style + Google Fonts CSS.
      · img-src — data: (인라인 SVG OG/favicon), blob: (업로드 미리보기), https: 전체 (R2 / 외부 이미지).
-     · connect-src — 워커 API + esm.sh (Tiptap 동적 import 의존 그래프) + jsdelivr/unpkg(DOMPurify 소스맵 fetch 허용, 콘솔 잡음 제거).
+     · connect-src — 워커 API 만. (2026-12-02: esm.sh·unpkg·jsdelivr 제거 — Tiptap 은 dist/editor.js 자체 번들, 소스맵 fetch 불필요.)
      · frame-src — 본문 임베드용 YouTube / Vimeo (DOMPurify hook 와 일관) + 한켠 위치 지도 OpenStreetMap.
      · object-src 'none' — Flash/legacy 플러그인 차단.
      · frame-ancestors / X-Frame-Options 는 HTTP 헤더 전용 — GitHub Pages(정적 호스팅)는 헤더 주입 불가라
        <meta> 로는 브라우저가 무시(콘솔 경고만 남김). v00.284.002 에서 제거. 클릭재킹 방어가 필요하면
        Cloudflare(워커/Pages) 같은 헤더 가능한 경유지에서 HTTP 헤더로 설정해야 실효. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com https://esm.sh https://*.esm.sh 'sha256-HyVQ076O+1YFrXmVCXXT2c5MDKO6WdFMzsueHo+OjmM=' 'sha256-Wt0lQOMRbOUurp8q3owcOzN3VhmQuSJ2oAQbioYYOp4=' 'sha256-rQ7MwN5eCP1NG3iheTh3L/7yF7SmHURVUqUSmuQBXUI=' 'sha256-WhKXGA5pyf34+BDEcJxJK1ymQRPSero+zHdnQcpkOk4=' 'sha256-lImdjv/c0pGy3b6oOptiCzkgD/kJSAH8sdP5SdCh6zM=' 'sha256-MRmy3gksGSGYjlZzUbJ6QixGJuifgIaFcbOMjSoD3RE='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net; font-src 'self' https://fonts.gstatic.com https://cdn.jsdelivr.net data:; img-src 'self' data: blob: https:; connect-src 'self' https://api.bgnj.net https://banginoja-api.scoutkorea.workers.dev https://esm.sh https://*.esm.sh https://cdn.jsdelivr.net https://unpkg.com; frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com https://youtube.com https://youtu.be https://player.vimeo.com https://www.openstreetmap.org; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
-<meta property="og:title" content="걸어서 독립운동 속으로 (28편) — 뱅기노자">
-<meta property="og:description" content="걸어서 독립운동 속으로 — 걸어서 만나는 독립운동의 자취 — 여행 감상문을 나눕니다 연재 28편.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-HyVQ076O+1YFrXmVCXXT2c5MDKO6WdFMzsueHo+OjmM=' 'sha256-Wt0lQOMRbOUurp8q3owcOzN3VhmQuSJ2oAQbioYYOp4=' 'sha256-rQ7MwN5eCP1NG3iheTh3L/7yF7SmHURVUqUSmuQBXUI=' 'sha256-ZiH3cHwh/j4xXJNkjAr2d0OzIm2H+eXZZrSH7pZH2ww=' 'sha256-MRmy3gksGSGYjlZzUbJ6QixGJuifgIaFcbOMjSoD3RE='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net; font-src 'self' https://fonts.gstatic.com https://cdn.jsdelivr.net data:; img-src 'self' data: blob: https:; connect-src 'self' https://api.bgnj.net https://banginoja-api.scoutkorea.workers.dev; frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com https://youtube.com https://youtu.be https://player.vimeo.com https://www.openstreetmap.org; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta property="og:title" content="걸어서 독립운동 속으로 (59편) — 뱅기노자">
+<meta property="og:description" content="걸어서 독립운동 속으로 — 걸어서 만나는 독립운동의 자취 — 여행 감상문을 나눕니다 연재 59편.">
 <meta property="og:type" content="website">
 
 <meta property="og:site_name" content="뱅기노자 BANGINOJA">
@@ -36,7 +36,7 @@
      관리자가 og.imageDataUri 업로드하면 applyHead 가 덮어씀.
      SVG OG image 는 Twitter/Discord 등에서 인식. Facebook/Kakao 는 PNG 업로드 필요. -->
 <meta property="og:image" content="data:image/svg+xml;utf8,%3Csvg xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22 viewBox%3D%220 0 1200 630%22%3E%3Crect width%3D%221200%22 height%3D%22630%22 fill%3D%22%23FFFFFF%22%2F%3E%3Crect x%3D%22540%22 y%3D%22225%22 width%3D%22120%22 height%3D%22120%22 rx%3D%2214%22 fill%3D%22%23F5D548%22%2F%3E%3Ctext x%3D%22600%22 y%3D%22313%22 font-family%3D%22sans-serif%22 font-size%3D%2278%22 font-weight%3D%22900%22 fill%3D%22%23FFFFFF%22 text-anchor%3D%22middle%22%3EB%3C%2Ftext%3E%3Ctext x%3D%22600%22 y%3D%22410%22 font-family%3D%22sans-serif%22 font-size%3D%2236%22 font-weight%3D%22600%22 fill%3D%22%230F172A%22 text-anchor%3D%22middle%22%3E%EB%B1%85%EA%B8%B0%EB%85%B8%EC%9E%90%3C%2Ftext%3E%3Ctext x%3D%22600%22 y%3D%22445%22 font-family%3D%22monospace%22 font-size%3D%2213%22 fill%3D%22%2394A3B8%22 text-anchor%3D%22middle%22 letter-spacing%3D%225%22%3EBANGINOJA%3C%2Ftext%3E%3C%2Fsvg%3E">
-<title>걸어서 독립운동 속으로 (28편) — 뱅기노자</title>
+<title>걸어서 독립운동 속으로 (59편) — 뱅기노자</title>
 <!-- v00.120 — JSON-LD 구조화 데이터 (Organization + WebSite). 검색엔진/소셜 카드 풍부화.
      관리자 사이트 콘텐츠에서 도메인/링크 변경되면 별도 갱신 필요. -->
 <!-- 뱅기노자 브랜드 favicon — 인라인 SVG (별도 파일 호스팅 없음, 자동 /favicon.ico 404 차단).
@@ -47,7 +47,7 @@
 <!-- v00.196 — 핵심 weight 1개씩 preload (LCP +200~600ms 회수). nopreload 폴백: stylesheet 가 늦게 와도 swap. -->
 <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@300;400;500;600;700&family=Noto+Sans+KR:wght@300;400;500;700&family=Nanum+Myeongjo:wght@400;700&family=IBM+Plex+Mono:wght@300;400;500&display=swap">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@300;400;500;600;700&family=Noto+Sans+KR:wght@300;400;500;700&family=Nanum+Myeongjo:wght@400;700&family=IBM+Plex+Mono:wght@300;400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/styles.css?v=00.320.006">
+<link rel="stylesheet" href="/styles.css?v=00.321.000">
 
 
 <!-- v00.297.001 — 검색·AI 크롤러용 본문(#seo-main)을 사람 눈에서 감춘다.
@@ -65,7 +65,7 @@
 <meta property="og:url" content="https://bgnj.net/community/series-walk-independence">
 <link rel="alternate" type="application/rss+xml" title="뱅기노자" href="https://bgnj.net/feed.xml">
 <link rel="alternate" type="application/json" title="뱅기노자 콘텐츠 목록" href="https://bgnj.net/index.json">
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"CollectionPage","name":"걸어서 독립운동 속으로 (28편)","description":"걸어서 독립운동 속으로 — 걸어서 만나는 독립운동의 자취 — 여행 감상문을 나눕니다 연재 28편.","url":"https://bgnj.net/community/series-walk-independence","inLanguage":"ko-KR","isPartOf":{"@id":"https://bgnj.net/#site"},"publisher":{"@id":"https://bgnj.net/#org"},"mainEntity":{"@type":"CreativeWorkSeries","name":"걸어서 독립운동 속으로","url":"https://bgnj.net/community/series-walk-independence","inLanguage":"ko-KR","numberOfItems":28,"hasPart":[{"@type":"Article","headline":"신지식장학회, ‘걸어서 독립운동 속으로’ 첫 걸음","url":"https://bgnj.net/community/98","author":{"@type":"Person","name":"백승기"},"datePublished":"2026-08-20T23:03:00+09:00"},{"@type":"Article","headline":"안중근의사기념관 소감문","url":"https://bgnj.net/community/99","author":{"@type":"Person","name":"홍준기"},"datePublished":"2026-08-21T00:20:05.343Z"},{"@type":"Article","headline":"1회차_안중근 의사 기념관_정민혁","url":"https://bgnj.net/community/102","author":{"@type":"Person","name":"정민혁"},"datePublished":"2026-08-21T03:36:53.412Z"},{"@type":"Article","headline":"안중근의사기념관을 다녀오며","url":"https://bgnj.net/community/114","author":{"@type":"Person","name":"안윤형"},"datePublished":"2026-08-21T04:19:07.765Z"},{"@type":"Article","headline":"'걸어서 독립운동 속으로' 안중근 의사 기념관 - 송가연","url":"https://bgnj.net/community/115","author":{"@type":"Person","name":"송가연"},"datePublished":"2026-08-21T05:01:33.381Z"},{"@type":"Article","headline":"1회차_안중근의사기념관_조현희","url":"https://bgnj.net/community/117","author":{"@type":"Person","name":"조현희"},"datePublished":"2026-08-21T05:03:12.423Z"},{"@type":"Article","headline":"안중근의사기념관 탐방 소감문","url":"https://bgnj.net/community/118","author":{"@type":"Person","name":"정세현"},"datePublished":"2026-08-22T02:21:46.112Z"},{"@type":"Article","headline":"2회차 서대문 형무소와 독립문을 탐방하며 _최지한","url":"https://bgnj.net/community/122","author":{"@type":"Person","name":"최지한"},"datePublished":"2026-08-22T04:40:12.937Z"},{"@type":"Article","headline":"2회차_서대문형무소_조현희","url":"https://bgnj.net/community/124","author":{"@type":"Person","name":"조현희"},"datePublished":"2026-08-22T13:48:32.629Z"},{"@type":"Article","headline":"2회차_서대문형무소_이시형","url":"https://bgnj.net/community/125","author":{"@type":"Person","name":"이시형"},"datePublished":"2026-08-23T02:12:37.464Z"},{"@type":"Article","headline":"2회차_서대문형무소_송가연","url":"https://bgnj.net/community/126","author":{"@type":"Person","name":"송가연"},"datePublished":"2026-08-23T08:01:41.646Z"},{"@type":"Article","headline":"1회차_안중근의사기념관_김유미","url":"https://bgnj.net/community/127","author":{"@type":"Person","name":"김유미"},"datePublished":"2026-08-23T08:38:06.640Z"},{"@type":"Article","headline":"2회차_서대문형무소_윤서원","url":"https://bgnj.net/community/128","author":{"@type":"Person","name":"윤서원"},"datePublished":"2026-08-23T09:56:24.675Z"},{"@type":"Article","headline":"1회차_안중근의사기념관_이서은","url":"https://bgnj.net/community/129","author":{"@type":"Person","name":"이서은"},"datePublished":"2026-08-23T10:54:29.020Z"},{"@type":"Article","headline":"2회차_서대문형무소_전민서","url":"https://bgnj.net/community/130","author":{"@type":"Person","name":"전민서"},"datePublished":"2026-08-23T11:20:45.608Z"},{"@type":"Article","headline":"2회차_서대문형무소&독립문_김유미","url":"https://bgnj.net/community/131","author":{"@type":"Person","name":"김유미"},"datePublished":"2026-08-23T13:07:39.221Z"},{"@type":"Article","headline":"서대문형무소역사관 탐방 소감문","url":"https://bgnj.net/community/132","author":{"@type":"Person","name":"정세현"},"datePublished":"2026-08-23T14:41:17.246Z"},{"@type":"Article","headline":"서대문형무소와 독립문 역사 탐방을 다녀와서","url":"https://bgnj.net/community/134","author":{"@type":"Person","name":"이유정"},"datePublished":"2026-08-23T16:11:07.879Z"},{"@type":"Article","headline":"서대문형무소역사관과 독립문 탐방보고서","url":"https://bgnj.net/community/135","author":{"@type":"Person","name":"조기윤"},"datePublished":"2026-08-23T16:17:27.297Z"},{"@type":"Article","headline":"서대문형무소 역사관 견학 소감문","url":"https://bgnj.net/community/136","author":{"@type":"Person","name":"홍준기"},"datePublished":"2026-08-24T00:43:12.308Z"},{"@type":"Article","headline":"2회차_서대문형무소역사관 탐방_강주성","url":"https://bgnj.net/community/137","author":{"@type":"Person","name":"강주성"},"datePublished":"2026-08-24T02:18:41.700Z"},{"@type":"Article","headline":"2회차_서대문형무소_이서은","url":"https://bgnj.net/community/138","author":{"@type":"Person","name":"이서은"},"datePublished":"2026-08-24T05:54:37.730Z"},{"@type":"Article","headline":"서대문형무소를 다녀오며","url":"https://bgnj.net/community/139","author":{"@type":"Person","name":"안윤형"},"datePublished":"2026-08-24T07:49:07.782Z"},{"@type":"Article","headline":"서대문형무소_김원녕","url":"https://bgnj.net/community/140","author":{"@type":"Person","name":"김원녕"},"datePublished":"2026-08-25T06:12:40.645Z"},{"@type":"Article","headline":"행정으로 본 서대문형무소","url":"https://bgnj.net/community/141","author":{"@type":"Person","name":"박유담"},"datePublished":"2026-08-25T14:02:35.273Z"},{"@type":"Article","headline":"1회차_안중근의사기념관_안나연","url":"https://bgnj.net/community/142","author":{"@type":"Person","name":"안나연"},"datePublished":"2026-08-27T05:35:44.905Z"},{"@type":"Article","headline":"2회차_서대문형무소_안서연","url":"https://bgnj.net/community/143","author":{"@type":"Person","name":"안서연"},"datePublished":"2026-08-27T06:11:00.363Z"},{"@type":"Article","headline":"서대문 형무소 답사기_박지원","url":"https://bgnj.net/community/144","author":{"@type":"Person","name":"박지원"},"datePublished":"2026-08-27T06:19:10.932Z"}]}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"CollectionPage","name":"걸어서 독립운동 속으로 (59편)","description":"걸어서 독립운동 속으로 — 걸어서 만나는 독립운동의 자취 — 여행 감상문을 나눕니다 연재 59편.","url":"https://bgnj.net/community/series-walk-independence","inLanguage":"ko-KR","isPartOf":{"@id":"https://bgnj.net/#site"},"publisher":{"@id":"https://bgnj.net/#org"},"mainEntity":{"@type":"CreativeWorkSeries","name":"걸어서 독립운동 속으로","url":"https://bgnj.net/community/series-walk-independence","inLanguage":"ko-KR","numberOfItems":59,"hasPart":[{"@type":"Article","headline":"신지식장학회, ‘걸어서 독립운동 속으로’ 첫 걸음","url":"https://bgnj.net/community/98","author":{"@type":"Person","name":"백승기"},"datePublished":"2026-08-20T23:03:00+09:00"},{"@type":"Article","headline":"안중근의사기념관 소감문","url":"https://bgnj.net/community/99","author":{"@type":"Person","name":"홍준기"},"datePublished":"2026-08-21T00:20:05.343Z"},{"@type":"Article","headline":"1회차_안중근 의사 기념관_정민혁","url":"https://bgnj.net/community/102","author":{"@type":"Person","name":"정민혁"},"datePublished":"2026-08-21T03:36:53.412Z"},{"@type":"Article","headline":"안중근의사기념관을 다녀오며","url":"https://bgnj.net/community/114","author":{"@type":"Person","name":"안윤형"},"datePublished":"2026-08-21T04:19:07.765Z"},{"@type":"Article","headline":"'걸어서 독립운동 속으로' 안중근 의사 기념관 - 송가연","url":"https://bgnj.net/community/115","author":{"@type":"Person","name":"송가연"},"datePublished":"2026-08-21T05:01:33.381Z"},{"@type":"Article","headline":"1회차_안중근의사기념관_조현희","url":"https://bgnj.net/community/117","author":{"@type":"Person","name":"조현희"},"datePublished":"2026-08-21T05:03:12.423Z"},{"@type":"Article","headline":"안중근의사기념관 탐방 소감문","url":"https://bgnj.net/community/118","author":{"@type":"Person","name":"정세현"},"datePublished":"2026-08-22T02:21:46.112Z"},{"@type":"Article","headline":"2회차 서대문 형무소와 독립문을 탐방하며 _최지한","url":"https://bgnj.net/community/122","author":{"@type":"Person","name":"최지한"},"datePublished":"2026-08-22T04:40:12.937Z"},{"@type":"Article","headline":"2회차_서대문형무소_조현희","url":"https://bgnj.net/community/124","author":{"@type":"Person","name":"조현희"},"datePublished":"2026-08-22T13:48:32.629Z"},{"@type":"Article","headline":"2회차_서대문형무소_이시형","url":"https://bgnj.net/community/125","author":{"@type":"Person","name":"이시형"},"datePublished":"2026-08-23T02:12:37.464Z"},{"@type":"Article","headline":"2회차_서대문형무소_송가연","url":"https://bgnj.net/community/126","author":{"@type":"Person","name":"송가연"},"datePublished":"2026-08-23T08:01:41.646Z"},{"@type":"Article","headline":"1회차_안중근의사기념관_김유미","url":"https://bgnj.net/community/127","author":{"@type":"Person","name":"김유미"},"datePublished":"2026-08-23T08:38:06.640Z"},{"@type":"Article","headline":"2회차_서대문형무소_윤서원","url":"https://bgnj.net/community/128","author":{"@type":"Person","name":"윤서원"},"datePublished":"2026-08-23T09:56:24.675Z"},{"@type":"Article","headline":"1회차_안중근의사기념관_이서은","url":"https://bgnj.net/community/129","author":{"@type":"Person","name":"이서은"},"datePublished":"2026-08-23T10:54:29.020Z"},{"@type":"Article","headline":"2회차_서대문형무소_전민서","url":"https://bgnj.net/community/130","author":{"@type":"Person","name":"전민서"},"datePublished":"2026-08-23T11:20:45.608Z"},{"@type":"Article","headline":"2회차_서대문형무소&독립문_김유미","url":"https://bgnj.net/community/131","author":{"@type":"Person","name":"김유미"},"datePublished":"2026-08-23T13:07:39.221Z"},{"@type":"Article","headline":"서대문형무소역사관 탐방 소감문","url":"https://bgnj.net/community/132","author":{"@type":"Person","name":"정세현"},"datePublished":"2026-08-23T14:41:17.246Z"},{"@type":"Article","headline":"서대문형무소와 독립문 역사 탐방을 다녀와서","url":"https://bgnj.net/community/134","author":{"@type":"Person","name":"이유정"},"datePublished":"2026-08-23T16:11:07.879Z"},{"@type":"Article","headline":"서대문형무소역사관과 독립문 탐방보고서","url":"https://bgnj.net/community/135","author":{"@type":"Person","name":"조기윤"},"datePublished":"2026-08-23T16:17:27.297Z"},{"@type":"Article","headline":"서대문형무소 역사관 견학 소감문","url":"https://bgnj.net/community/136","author":{"@type":"Person","name":"홍준기"},"datePublished":"2026-08-24T00:43:12.308Z"},{"@type":"Article","headline":"2회차_서대문형무소역사관 탐방_강주성","url":"https://bgnj.net/community/137","author":{"@type":"Person","name":"강주성"},"datePublished":"2026-08-24T02:18:41.700Z"},{"@type":"Article","headline":"2회차_서대문형무소_이서은","url":"https://bgnj.net/community/138","author":{"@type":"Person","name":"이서은"},"datePublished":"2026-08-24T05:54:37.730Z"},{"@type":"Article","headline":"서대문형무소를 다녀오며","url":"https://bgnj.net/community/139","author":{"@type":"Person","name":"안윤형"},"datePublished":"2026-08-24T07:49:07.782Z"},{"@type":"Article","headline":"서대문형무소_김원녕","url":"https://bgnj.net/community/140","author":{"@type":"Person","name":"김원녕"},"datePublished":"2026-08-25T06:12:40.645Z"},{"@type":"Article","headline":"행정으로 본 서대문형무소","url":"https://bgnj.net/community/141","author":{"@type":"Person","name":"박유담"},"datePublished":"2026-08-25T14:02:35.273Z"},{"@type":"Article","headline":"1회차_안중근의사기념관_안나연","url":"https://bgnj.net/community/142","author":{"@type":"Person","name":"안나연"},"datePublished":"2026-08-27T05:35:44.905Z"},{"@type":"Article","headline":"2회차_서대문형무소_안서연","url":"https://bgnj.net/community/143","author":{"@type":"Person","name":"안서연"},"datePublished":"2026-08-27T06:11:00.363Z"},{"@type":"Article","headline":"서대문 형무소 답사기_박지원","url":"https://bgnj.net/community/144","author":{"@type":"Person","name":"박지원"},"datePublished":"2026-08-27T06:19:10.932Z"},{"@type":"Article","headline":"탑골공원 천도교 중앙대교당_김원녕","url":"https://bgnj.net/community/146","author":{"@type":"Person","name":"김원녕"},"datePublished":"2026-08-29T23:40:42.194Z"},{"@type":"Article","headline":"탑골공원 천도교 중앙대교당_이시형","url":"https://bgnj.net/community/147","author":{"@type":"Person","name":"이시형"},"datePublished":"2026-08-30T11:19:53.026Z"},{"@type":"Article","headline":"3회차_탑골공원&천도교 중앙대교당_김유미","url":"https://bgnj.net/community/148","author":{"@type":"Person","name":"김유미"},"datePublished":"2026-08-30T13:58:08.965Z"},{"@type":"Article","headline":"2회차_서대문형무소_류현희","url":"https://bgnj.net/community/150","author":{"@type":"Person","name":"류현희"},"datePublished":"2026-08-31T01:14:21.045Z"},{"@type":"Article","headline":"탑골공원·천도교 중앙대교당 탐방 소감문","url":"https://bgnj.net/community/151","author":{"@type":"Person","name":"정세현"},"datePublished":"2026-09-01T05:53:41.812Z"},{"@type":"Article","headline":"3회차_탑골공원, 천도교중앙대교당_윤서원","url":"https://bgnj.net/community/152","author":{"@type":"Person","name":"윤서원"},"datePublished":"2026-09-01T13:28:50.168Z"},{"@type":"Article","headline":"제3회차 탑골 공원, 천도교중앙대교당 탐방 소감문_박종서","url":"https://bgnj.net/community/154","author":{"@type":"Person","name":"박종서"},"datePublished":"2026-09-02T08:38:56.057Z"},{"@type":"Article","headline":"탑골공원, 천도교중앙대성당 답사기_박지원","url":"https://bgnj.net/community/155","author":{"@type":"Person","name":"박지원"},"datePublished":"2026-09-04T12:57:57.008Z"},{"@type":"Article","headline":"3회차_탑골공원 천도교 중앙대교당_고은서","url":"https://bgnj.net/community/156","author":{"@type":"Person","name":"고은서"},"datePublished":"2026-09-04T15:37:58.434Z"},{"@type":"Article","headline":"탑골공원, 천도교 중앙대교당 방문기","url":"https://bgnj.net/community/157","author":{"@type":"Person","name":"안윤형"},"datePublished":"2026-09-06T02:11:48.707Z"},{"@type":"Article","headline":"4회차 김제아리랑문학마을- 소설 속의 아픔 _ 최지한","url":"https://bgnj.net/community/158","author":{"@type":"Person","name":"최지한"},"datePublished":"2026-09-07T14:49:46.815Z"},{"@type":"Article","headline":"아리랑문학마을 탐방 소감문","url":"https://bgnj.net/community/162","author":{"@type":"Person","name":"정세현"},"datePublished":"2026-09-08T08:25:14.301Z"},{"@type":"Article","headline":"행정으로 본 탑골공원·천도교 중앙대교당","url":"https://bgnj.net/community/163","author":{"@type":"Person","name":"박유담"},"datePublished":"2026-09-09T15:53:55.532Z"},{"@type":"Article","headline":"경교장, 홍난파 가옥, 딜쿠샤 방문기","url":"https://bgnj.net/community/164","author":{"@type":"Person","name":"강윤식"},"datePublished":"2026-09-12T05:40:39.213Z"},{"@type":"Article","headline":"5회차 경교장, 홍난파 가옥, 딜쿠샤 - 서울에 남은 근대 건축물들을 둘러보며","url":"https://bgnj.net/community/165","author":{"@type":"Person","name":"최지한"},"datePublished":"2026-09-12T13:39:06.600Z"},{"@type":"Article","headline":"경교장 탐방 소감문","url":"https://bgnj.net/community/166","author":{"@type":"Person","name":"정세현"},"datePublished":"2026-09-12T14:12:03.228Z"},{"@type":"Article","headline":"손기정기념관 탐방 소감문","url":"https://bgnj.net/community/168","author":{"@type":"Person","name":"정세현"},"datePublished":"2026-09-20T06:45:26.763Z"},{"@type":"Article","headline":"손기정 기념관 탐방기","url":"https://bgnj.net/community/169","author":{"@type":"Person","name":"조기윤"},"datePublished":"2026-09-20T08:52:01.704Z"},{"@type":"Article","headline":"3회차_탑골공원_이서은","url":"https://bgnj.net/community/170","author":{"@type":"Person","name":"이서은"},"datePublished":"2026-09-20T10:13:28.612Z"},{"@type":"Article","headline":"손기정 기념관 탐방 소감문","url":"https://bgnj.net/community/171","author":{"@type":"Person","name":"전민서"},"datePublished":"2026-09-21T13:11:09.621Z"},{"@type":"Article","headline":"손기정기념관 탐방문","url":"https://bgnj.net/community/172","author":{"@type":"Person","name":"박종서"},"datePublished":"2026-09-26T11:21:29.663Z"},{"@type":"Article","headline":"경교장, 홍난파 가옥, 딜쿠샤 답사기_박지원","url":"https://bgnj.net/community/173","author":{"@type":"Person","name":"박지원"},"datePublished":"2026-09-26T13:17:25.076Z"},{"@type":"Article","headline":"손기정기념관에서 충정각까지","url":"https://bgnj.net/community/174","author":{"@type":"Person","name":"강윤식"},"datePublished":"2026-09-27T01:43:41.029Z"},{"@type":"Article","headline":"4회차_아리랑문학마을_안나연","url":"https://bgnj.net/community/175","author":{"@type":"Person","name":"안나연"},"datePublished":"2026-09-29T14:50:38.652Z"},{"@type":"Article","headline":"손기정 기념관, 약현성당, 충정아파트 답사기_박지원","url":"https://bgnj.net/community/176","author":{"@type":"Person","name":"박지원"},"datePublished":"2026-10-01T18:05:33.241Z"},{"@type":"Article","headline":"백범김구기념관 답사기_박지원","url":"https://bgnj.net/community/177","author":{"@type":"Person","name":"박지원"},"datePublished":"2026-10-03T11:38:49.039Z"},{"@type":"Article","headline":"8회차_이회영기념관_이서은","url":"https://bgnj.net/community/180","author":{"@type":"Person","name":"이서은"},"datePublished":"2026-10-26T08:23:09.085Z"},{"@type":"Article","headline":"무전기행","url":"https://bgnj.net/community/181","author":{"@type":"Person","name":"박유담"},"datePublished":"2026-11-02T08:42:07.252Z"},{"@type":"Article","headline":"경교장 탐방 _이지영","url":"https://bgnj.net/community/185","author":{"@type":"Person","name":"이지영"},"datePublished":"2026-11-14T07:57:41.009Z"},{"@type":"Article","headline":"매헌 윤봉길의사기념관 탐방_이지영","url":"https://bgnj.net/community/186","author":{"@type":"Person","name":"이지영"},"datePublished":"2026-11-14T08:00:41.156Z"},{"@type":"Article","headline":"제10차_전북편(무주·전주) 1박 2일 탐방기_강윤식","url":"https://bgnj.net/community/187","author":{"@type":"Person","name":"강윤식"},"datePublished":"2026-11-20T15:00:53.036Z"}]}}</script>
 </head>
 <body data-bgnj-board="walk-independence" data-bgnj-prefix="걸어서 독립운동 속으로">
 <a class="skip-link" href="#main">본문 바로가기</a>
@@ -75,8 +75,8 @@
 <div id="root">
 <main id="seo-main">
 
-<h1>걸어서 독립운동 속으로 (28편)</h1>
-<p>걸어서 독립운동 속으로 — 걸어서 만나는 독립운동의 자취 — 여행 감상문을 나눕니다 연재 28편.</p>
+<h1>걸어서 독립운동 속으로 (59편)</h1>
+<p>걸어서 독립운동 속으로 — 걸어서 만나는 독립운동의 자취 — 여행 감상문을 나눕니다 연재 59편.</p>
 <p><a href="/community">신지식 청년사관</a> 게시판의 연재입니다.</p>
 <ul><li><a href="/community/98">신지식장학회, ‘걸어서 독립운동 속으로’ 첫 걸음</a> — 백승기 · 2026-08-20</li>
 <li><a href="/community/99">안중근의사기념관 소감문</a> — 홍준기 · 2026-08-21</li>
@@ -105,7 +105,38 @@
 <li><a href="/community/141">행정으로 본 서대문형무소</a> — 박유담 · 2026-08-25</li>
 <li><a href="/community/142">1회차_안중근의사기념관_안나연</a> — 안나연 · 2026-08-27</li>
 <li><a href="/community/143">2회차_서대문형무소_안서연</a> — 안서연 · 2026-08-27</li>
-<li><a href="/community/144">서대문 형무소 답사기_박지원</a> — 박지원 · 2026-08-27</li></ul>
+<li><a href="/community/144">서대문 형무소 답사기_박지원</a> — 박지원 · 2026-08-27</li>
+<li><a href="/community/146">탑골공원 천도교 중앙대교당_김원녕</a> — 김원녕 · 2026-08-29</li>
+<li><a href="/community/147">탑골공원 천도교 중앙대교당_이시형</a> — 이시형 · 2026-08-30</li>
+<li><a href="/community/148">3회차_탑골공원&amp;천도교 중앙대교당_김유미</a> — 김유미 · 2026-08-30</li>
+<li><a href="/community/150">2회차_서대문형무소_류현희</a> — 류현희 · 2026-08-31</li>
+<li><a href="/community/151">탑골공원·천도교 중앙대교당 탐방 소감문</a> — 정세현 · 2026-09-01</li>
+<li><a href="/community/152">3회차_탑골공원, 천도교중앙대교당_윤서원</a> — 윤서원 · 2026-09-01</li>
+<li><a href="/community/154">제3회차 탑골 공원, 천도교중앙대교당 탐방 소감문_박종서</a> — 박종서 · 2026-09-02</li>
+<li><a href="/community/155">탑골공원, 천도교중앙대성당 답사기_박지원</a> — 박지원 · 2026-09-04</li>
+<li><a href="/community/156">3회차_탑골공원 천도교 중앙대교당_고은서</a> — 고은서 · 2026-09-04</li>
+<li><a href="/community/157">탑골공원, 천도교 중앙대교당 방문기</a> — 안윤형 · 2026-09-06</li>
+<li><a href="/community/158">4회차 김제아리랑문학마을- 소설 속의 아픔 _ 최지한</a> — 최지한 · 2026-09-07</li>
+<li><a href="/community/162">아리랑문학마을 탐방 소감문</a> — 정세현 · 2026-09-08</li>
+<li><a href="/community/163">행정으로 본 탑골공원·천도교 중앙대교당</a> — 박유담 · 2026-09-09</li>
+<li><a href="/community/164">경교장, 홍난파 가옥, 딜쿠샤 방문기</a> — 강윤식 · 2026-09-12</li>
+<li><a href="/community/165">5회차 경교장, 홍난파 가옥, 딜쿠샤 - 서울에 남은 근대 건축물들을 둘러보며</a> — 최지한 · 2026-09-12</li>
+<li><a href="/community/166">경교장 탐방 소감문</a> — 정세현 · 2026-09-12</li>
+<li><a href="/community/168">손기정기념관 탐방 소감문</a> — 정세현 · 2026-09-20</li>
+<li><a href="/community/169">손기정 기념관 탐방기</a> — 조기윤 · 2026-09-20</li>
+<li><a href="/community/170">3회차_탑골공원_이서은</a> — 이서은 · 2026-09-20</li>
+<li><a href="/community/171">손기정 기념관 탐방 소감문</a> — 전민서 · 2026-09-21</li>
+<li><a href="/community/172">손기정기념관 탐방문</a> — 박종서 · 2026-09-26</li>
+<li><a href="/community/173">경교장, 홍난파 가옥, 딜쿠샤 답사기_박지원</a> — 박지원 · 2026-09-26</li>
+<li><a href="/community/174">손기정기념관에서 충정각까지</a> — 강윤식 · 2026-09-27</li>
+<li><a href="/community/175">4회차_아리랑문학마을_안나연</a> — 안나연 · 2026-09-29</li>
+<li><a href="/community/176">손기정 기념관, 약현성당, 충정아파트 답사기_박지원</a> — 박지원 · 2026-10-01</li>
+<li><a href="/community/177">백범김구기념관 답사기_박지원</a> — 박지원 · 2026-10-03</li>
+<li><a href="/community/180">8회차_이회영기념관_이서은</a> — 이서은 · 2026-10-26</li>
+<li><a href="/community/181">무전기행</a> — 박유담 · 2026-11-02</li>
+<li><a href="/community/185">경교장 탐방 _이지영</a> — 이지영 · 2026-11-14</li>
+<li><a href="/community/186">매헌 윤봉길의사기념관 탐방_이지영</a> — 이지영 · 2026-11-14</li>
+<li><a href="/community/187">제10차_전북편(무주·전주) 1박 2일 탐방기_강윤식</a> — 강윤식 · 2026-11-20</li></ul>
 <p><a href="/community">광장 전체 보기</a> · <a href="/">뱅기노자 홈</a></p>
 </main>
 </div>
@@ -182,54 +213,27 @@
   })();
 </script>
 
-<!-- v00.161 — production build (~3MB ↓ vs development). SRI 재계산 (sha384). -->
-<script src="https://unpkg.com/react@18.3.1/umd/react.production.min.js" integrity="sha384-DGyLxAyjq0f9SPpVevD6IgztCFlnMF6oW/XQGmfe+IsZ8TqEiDrcHkMLKI6fiB/Z" crossorigin="anonymous"></script>
-<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js" integrity="sha384-gTGxhz21lVGYNMcdJOyq01Edg0jhn/c22nsx0kyqP0TxaV5WVdsSH1fSDUf5YJj1" crossorigin="anonymous"></script>
+<!-- v00.161 production build · 2026-12-02 자체 호스팅(vendor/, unpkg 에서 받은 그 파일 — SRI 해시 그대로 일치). -->
+<script src="/vendor/react.production.min.js?v=00.321.000" integrity="sha384-DGyLxAyjq0f9SPpVevD6IgztCFlnMF6oW/XQGmfe+IsZ8TqEiDrcHkMLKI6fiB/Z" crossorigin="anonymous"></script>
+<script src="/vendor/react-dom.production.min.js?v=00.321.000" integrity="sha384-gTGxhz21lVGYNMcdJOyq01Edg0jhn/c22nsx0kyqP0TxaV5WVdsSH1fSDUf5YJj1" crossorigin="anonymous"></script>
 <!-- v00.109 — DOMPurify (XSS fix). 모든 dangerouslySetInnerHTML 호출이 BGNJ_SAFE_HTML 헬퍼로 sanitize. SRI hash 검증. -->
-<script src="https://unpkg.com/dompurify@3.4.2/dist/purify.min.js" integrity="sha384-AX0sZ/phUL4R6LAFP+mob0mJIWg2c3PX8wPn48ctytOl7XKfRQHbakBt5/QID7uh" crossorigin="anonymous"></script>
+<script src="/vendor/purify.min.js?v=00.321.000" integrity="sha384-AX0sZ/phUL4R6LAFP+mob0mJIWg2c3PX8wPn48ctytOl7XKfRQHbakBt5/QID7uh" crossorigin="anonymous"></script>
 <!-- v00.071 — @babel/standalone 제거. JSX 는 tools/build.mjs (esbuild) 가 사전 컴파일 → *.js. -->
 <!-- 효과: "in-browser Babel transformer" 경고 사라짐, 첫 로드 ~3MB ↓, JSX 컴파일 시간 0. -->
 <!-- 유지보수: pre-commit hook 이 매 커밋마다 자동 빌드. 수동: `node tools/build.mjs`. -->
 <!-- 감시 모드: `node tools/build.mjs --watch` (개발용). -->
 <!-- (빈 슬롯 — 향후 다른 CDN 추가 시 여기에) -->
 
-<!-- Tiptap v3 via ESM — exposes factories to window.BGNJ_TIPTAP. v00.090: Tiptap 3 메이저 마이그레이션. -->
+<!-- Tiptap v3 — src/entry-editor.js → dist/editor.js (자체 번들, 2026-12-02). window.BGNJ_TIPTAP + 'wsd-tiptap-ready'. -->
 <!-- v3 변경점: StarterKit 이 Underline / Link / Dropcursor 를 기본 포함 → standalone import 제거. -->
 <!-- Link / Dropcursor 의 config 는 StarterKit.configure({ link: {...}, dropcursor: {...} }) 로 이전. -->
-<script type="module">
-  import { Editor } from 'https://esm.sh/@tiptap/core@3.22.5';
-  import StarterKit from 'https://esm.sh/@tiptap/starter-kit@3.22.5';
-  import Placeholder from 'https://esm.sh/@tiptap/extension-placeholder@3.22.5';
-  import Image from 'https://esm.sh/@tiptap/extension-image@3.22.5';
-  import Typography from 'https://esm.sh/@tiptap/extension-typography@3.22.5';
-  import Highlight from 'https://esm.sh/@tiptap/extension-highlight@3.22.5';
-  import TextAlign from 'https://esm.sh/@tiptap/extension-text-align@3.22.5';
-  import Subscript from 'https://esm.sh/@tiptap/extension-subscript@3.22.5';
-  import Superscript from 'https://esm.sh/@tiptap/extension-superscript@3.22.5';
-  import TaskList from 'https://esm.sh/@tiptap/extension-task-list@3.22.5';
-  import TaskItem from 'https://esm.sh/@tiptap/extension-task-item@3.22.5';
-  import Color from 'https://esm.sh/@tiptap/extension-color@3.22.5';
-  // v00.105 — Tiptap 3: text-style / table 는 default export 없음 (esm.sh 확인). named import.
-  import { TextStyle } from 'https://esm.sh/@tiptap/extension-text-style@3.22.5';
-  import { Table } from 'https://esm.sh/@tiptap/extension-table@3.22.5';
-  import TableRow from 'https://esm.sh/@tiptap/extension-table-row@3.22.5';
-  import TableCell from 'https://esm.sh/@tiptap/extension-table-cell@3.22.5';
-  import TableHeader from 'https://esm.sh/@tiptap/extension-table-header@3.22.5';
-  import Youtube from 'https://esm.sh/@tiptap/extension-youtube@3.22.5';
-  window.BGNJ_TIPTAP = {
-    Editor, StarterKit, Placeholder, Image, Typography,
-    Highlight, TextAlign, Subscript, Superscript,
-    TaskList, TaskItem, Color, TextStyle,
-    Table, TableRow, TableCell, TableHeader, Youtube,
-  };
-  window.dispatchEvent(new Event('wsd-tiptap-ready'));
-</script>
+<script type="module" src="/dist/editor.js?v=00.321.000"></script>
 <!-- 정적 자산 cache-busting — 새 버전 배포 시 ?v= 값을 갱신해 브라우저가 옛 JS 를 쓰지 않도록.
      단일 출처: BGNJ_VERSION 과 같은 문자열을 유지. check-version 훅이 일치 검증.
      v00.285 Stage 3 — per-file 22개 <script> → 단일 번들 dist/app.js.
        엔트리 src/entry-main.jsx 가 기존 로드 순서대로 side-effect import. tools/build.mjs --bundle 산출.
        admin(dist/admin.js)은 boot 가 route 진입 시 동적 주입(코드 스플리팅 유지). -->
-<script defer src="/dist/app.js?v=00.320.006"></script>
+<script defer src="/dist/app.js?v=00.321.000"></script>
 <script>
   // v00.306.005 — 배포했는데 옛 화면이 보이던 것.
   //

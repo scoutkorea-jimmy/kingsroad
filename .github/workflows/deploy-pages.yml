@@ -49,6 +49,8 @@ jobs:
           test -f dist/admin.js || { echo "dist/admin.js 누락 — 배포 중단"; exit 1; }
           test -f dist/heic.js  || { echo "dist/heic.js 누락 — 배포 중단"; exit 1; }
           test -f dist/heic-worker.js || { echo "dist/heic-worker.js 누락 — 배포 중단"; exit 1; }
+          test -f dist/editor.js || { echo "dist/editor.js 누락 — 배포 중단"; exit 1; }
+          test -f vendor/react.production.min.js || { echo "vendor/ 누락 — 배포 중단"; exit 1; }
 
           test -f dist/heic.LICENSE.txt || { echo "HEIC 라이선스 누락 — 배포 중단"; exit 1; }
 

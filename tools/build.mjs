@@ -37,17 +37,19 @@ const BUNDLE_TARGETS = [
   { entry: 'src/entry-main.jsx',  outfile: 'dist/app.js'   },
   { entry: 'src/entry-admin.jsx', outfile: 'dist/admin.js' },
   { entry: 'src/entry-heic.js',   outfile: 'dist/heic.js'  },
+  { entry: 'src/entry-editor.js', outfile: 'dist/editor.js', format: 'esm' }, // Tiptap 자체 번들 (2026-12-02)
 ];
 
 // v00.196 — sourcemap 인라인 base64 는 wire 의 62% 차지(비-admin 에게도 강제 전송) → prod 기본 off.
 //   env BGNJ_SOURCEMAP=1 일 때만 인라인 첨부(로컬 디버깅용).
 const includeSourcemap = process.env.BGNJ_SOURCEMAP === '1';
 
-const buildOptions = ({ entry, outfile }) => ({
+const buildOptions = ({ entry, outfile, format = 'iife' }) => ({
   entryPoints: [path.join(ROOT, entry)],
   outfile: path.join(ROOT, outfile),
   bundle: true,
-  format: 'iife',
+  nodePaths: [path.join(__dirname, 'node_modules')],
+  format,
   loader: { '.js': 'jsx', '.jsx': 'jsx' },
   jsx: 'transform',
   jsxFactory: 'React.createElement',
