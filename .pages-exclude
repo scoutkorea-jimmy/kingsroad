@@ -15,6 +15,7 @@ docs
 design
 backups
 node_modules
+_site
 CLAUDE.md
 AGENTS.md
 PROJECT_CONTEXT.md

@@ -172,6 +172,9 @@ const newSessionToken = () => {
 // 2026-12-02 발견 9 — sessions.token 에 쿠키 값이 평문으로 있었다(D1 유출 = 모든 세션 탈취).
 //   저장은 SHA-256 다이제스트만. 쿠키는 그대로 평문 토큰. 옛 평문 행은 처음 쓰일 때 다이제스트로 바꾼다
 //   (조회는 `token IN (digest, plain)` 한 번이라 추가 비용 없음). 평문 조회 경로는 2027-01-02 이후 제거 예정.
+// 해시 저장으로 바뀐 배포 시각(Worker a279e5ff). 이 시각 뒤에 만들어진 행은 전부 다이제스트이므로 평문 일치를 허용하면
+// D1 에서 읽은 다이제스트 값을 그대로 쿠키로 내도 로그인이 된다(2026-12-02 리뷰). 그래서 평문 일치는 그 이전 행에만 적용한다.
+const SESSION_PLAIN_CUTOFF = "2026-12-02T13:56:24.388Z";
 const sessionDigest = async (token) => {
   const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(String(token)));
   return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
@@ -228,23 +231,23 @@ const getCurrentUser = async (req, env) => {
   // try/catch 폴백 + 모듈 스코프 캐시로 1회 실패 후 fast-path 사용.
   let row;
   const SQL_WITH    = `SELECT u.id, u.email, u.name, u.is_admin, u.grade_id, u.profile_json, u.consents_json, u.created_at, u.last_login_at, s.expires_at, s.token AS session_key
-     FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token IN (?, ?)`;
+     FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ?1 OR (s.token = ?2 AND s.created_at < ?3)`;
   const SQL_WITHOUT = `SELECT u.id, u.email, u.name, u.is_admin, u.grade_id, u.profile_json, u.consents_json, u.created_at, s.expires_at, s.token AS session_key
-     FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token IN (?, ?)`;
+     FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ?1 OR (s.token = ?2 AND s.created_at < ?3)`;
   if (__lastLoginColMissing) {
-    row = await env.DB.prepare(SQL_WITHOUT).bind(digest, token).first();
+    row = await env.DB.prepare(SQL_WITHOUT).bind(digest, token, SESSION_PLAIN_CUTOFF).first();
   } else {
     try {
-      row = await env.DB.prepare(SQL_WITH).bind(digest, token).first();
+      row = await env.DB.prepare(SQL_WITH).bind(digest, token, SESSION_PLAIN_CUTOFF).first();
     } catch (e) {
       __lastLoginColMissing = true;
       try { console.warn('[getCurrentUser] last_login_at column missing — falling back permanently this worker', e?.message || e); } catch (e) { console.warn("[bgnj:best-effort]", e?.message || e); }
-      row = await env.DB.prepare(SQL_WITHOUT).bind(digest, token).first();
+      row = await env.DB.prepare(SQL_WITHOUT).bind(digest, token, SESSION_PLAIN_CUTOFF).first();
     }
   }
   if (!row) return null;
   if (Number(row.expires_at) < Date.now()) {
-    await env.DB.prepare("DELETE FROM sessions WHERE token IN (?, ?)").bind(digest, token).run();
+    await env.DB.prepare("DELETE FROM sessions WHERE token = ?1 OR (token = ?2 AND created_at < ?3)").bind(digest, token, SESSION_PLAIN_CUTOFF).run();
     return null;
   }
   if (row.session_key === token) {
@@ -530,6 +533,7 @@ const handleAuthLogin = async (req, env) => {
 };
 
 const TOTP_PENDING_MS = 5 * 60 * 1000;
+const TOTP_MAX_FAILS = 5;
 
 // 세션 발급 — 비밀번호 로그인과 TOTP 2단계가 같이 쓴다.
 const finishLogin = async (env, row, isAdmin, gradeId) => {
@@ -571,12 +575,23 @@ const handleAuthLoginTotp = async (req, env) => {
     "SELECT id, email, name, is_admin, grade_id, totp_secret, totp_last_step, suspended FROM users WHERE id = ?"
   ).bind(p.user_id).first();
   if (!row || row.suspended) throw new HttpError(403, "로그인할 수 없는 계정입니다.");
+  const ip = clientIp(req);
+  const failTotp = async (message) => {
+    // 비밀번호가 새어 나간 상황이 TOTP 가 막아야 할 상황이다 — 횟수 제한이 없으면 몇 시간이면 뚫린다(2026-12-02 리뷰).
+    await recordAttempt(env, row.email, ip, false); // 로그인 제한(15분 5회)에 합산
+    const r = await env.DB.prepare("UPDATE totp_pending SET fails = fails + 1 WHERE token = ? RETURNING fails").bind(pDigest).first();
+    if (Number(r?.fails || 0) >= TOTP_MAX_FAILS) {
+      await env.DB.prepare("DELETE FROM totp_pending WHERE token = ?").bind(pDigest).run();
+      throw new HttpError(401, "인증 코드를 5번 틀렸습니다. 다시 로그인해 주세요.");
+    }
+    throw new HttpError(401, message);
+  };
   const step = await matchingTotpStep(String(row.totp_secret || ""), code, Math.floor(Date.now() / 1000));
-  if (step === null) throw new HttpError(401, "인증 코드가 올바르지 않습니다.");
+  if (step === null) await failTotp("인증 코드가 올바르지 않습니다.");
   const claim = await env.DB.prepare(
     "UPDATE users SET totp_last_step = ? WHERE id = ? AND (totp_last_step IS NULL OR totp_last_step < ?)"
   ).bind(step, row.id, step).run();
-  if (!(claim?.meta?.changes > 0)) throw new HttpError(401, "이미 사용한 인증 코드입니다. 다음 코드를 입력해 주세요.");
+  if (!(claim?.meta?.changes > 0)) await failTotp("이미 사용한 인증 코드입니다. 다음 코드를 입력해 주세요.");
   await env.DB.prepare("DELETE FROM totp_pending WHERE token = ? OR expires_at < ?").bind(pDigest, Date.now()).run();
   const isAdmin = !!row.is_admin || isSuperAdminEmail(row.email, env);
   const gradeId = isAdmin && isSuperAdminEmail(row.email, env) ? 'admin' : row.grade_id;
@@ -595,6 +610,12 @@ const handleTotpSetup = async (req, env) => {
   const user = await requireAdmin(req, env);
   const body = await req.json().catch(() => ({}));
   await verifyOwnPassword(env, user.id, body.password);
+  const cur = await env.DB.prepare("SELECT totp_secret FROM users WHERE id = ?").bind(user.id).first();
+  const curSecret = String(cur?.totp_secret || "");
+  if (curSecret && !curSecret.startsWith("pending:")) {
+    // 켜진 상태에서 setup 을 허용하면 비밀번호만으로 코드 없이 TOTP 를 끌 수 있다(2026-12-02 리뷰). 먼저 해제(코드 필요)해야 한다.
+    throw new HttpError(400, "2단계 인증이 이미 켜져 있습니다. 다시 등록하려면 먼저 끄세요(비밀번호 + 코드).");
+  }
   const secret = newTotpSecret();
   await env.DB.prepare("UPDATE users SET totp_secret = ? WHERE id = ?").bind("pending:" + secret, user.id).run();
   return { secret, otpauth: otpauthUri(user.email, secret) };
@@ -638,7 +659,7 @@ const handleTotpStatus = async (req, env) => {
 
 const handleAuthLogout = async (req, env) => {
   const token = readSessionToken(req);
-  if (token) await env.DB.prepare("DELETE FROM sessions WHERE token IN (?, ?)").bind(await sessionDigest(token), token).run();
+  if (token) await env.DB.prepare("DELETE FROM sessions WHERE token = ?1 OR (token = ?2 AND created_at < ?3)").bind(await sessionDigest(token), token, SESSION_PLAIN_CUTOFF).run();
   return { ok: true };
 };
 
@@ -1361,8 +1382,9 @@ const handleMediaGet = async (req, env, key) => {
   const type = contentTypeFor(key);
   headers.set("Content-Type", type);
   headers.set("X-Content-Type-Options", "nosniff");
-  const inlineImage = type.startsWith("image/") && type !== "image/svg+xml";
-  if (!inlineImage) headers.set("Content-Disposition", "attachment");
+  // 래스터 이미지와 PDF 는 inline(책 본문 미리보기·관리자 PDF iframe 이 쓴다). 그 밖은 attachment, SVG 는 attachment + 자체 CSP.
+  const inline = (type.startsWith("image/") && type !== "image/svg+xml") || type === "application/pdf";
+  if (!inline) headers.set("Content-Disposition", "attachment");
   if (type === "image/svg+xml") headers.set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'");
   headers.set("Cache-Control", "public, max-age=86400");
   headers.set("ETag", obj.httpEtag);

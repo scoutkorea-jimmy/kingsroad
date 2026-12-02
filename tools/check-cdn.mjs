@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SKIP = new Set(['node_modules', '.git', 'tools', 'workers', 'rules', 'docs', 'design', '.superpowers', '.wrangler', 'dist', 'vendor']);
 // 스크립트만 본다 — 글꼴·스타일의 jsdelivr(styles.css @font-face)는 실행 권한이 없어 범위 밖이다.
-const CDN = /<script[^>]+src=["']https?:\/\/|\bfrom\s+["']https?:\/\/|script-src[^;]*https?:\/\//;
+const CDN = /<script[^>]+src=["']?(https?:)?\/\/|\bfrom\s+["'](https?:)?\/\/|\bimport\(\s*["'](https?:)?\/\/|modulepreload[^>]+href=["'](https?:)?\/\/|script-src[^;]*https?:\/\//;
 const bad = [];
 const walk = (dir) => {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {

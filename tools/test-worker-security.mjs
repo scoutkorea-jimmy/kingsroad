@@ -218,11 +218,11 @@ test('upload_svg_admin_folder_ok', async () => {
 });
 test('media_get_nonimage_attachment', async () => {
   const { cookie } = await signup();
-  const up = await upload(cookie, { name: 'doc.pdf', mime: 'application/pdf', folder: 'post-attachments', bytes: new TextEncoder().encode('%PDF-1.4') });
+  const up = await upload(cookie, { name: 'doc.zip', mime: 'application/zip', folder: 'post-attachments', bytes: new Uint8Array([0x50, 0x4b, 3, 4]) });
   assert.equal(up.status, 200, await up.clone().text());
   const res = await getMedia((await up.json()).key);
-  assert.equal(res.headers.get('content-type'), 'application/pdf');
-  assert.ok(res.headers.get('content-disposition')?.startsWith('attachment'), 'pdf attachment');
+  assert.equal(res.headers.get('content-type'), 'application/zip');
+  assert.ok(res.headers.get('content-disposition')?.startsWith('attachment'), 'zip attachment');
 });
 test('media_get_image_inline', async () => {
   const { cookie } = await signup();
@@ -283,7 +283,7 @@ test('session_stored_hashed', async () => {
 test('legacy_plain_session_upgraded', async () => {
   const { user } = await signup();
   const plain = 'legacy-' + 'a'.repeat(58);
-  d1(`INSERT INTO sessions (token, user_id, expires_at, created_at) VALUES ('${plain}', '${user.id}', ${Date.now() + 86400000}, '${new Date().toISOString()}')`);
+  d1(`INSERT INTO sessions (token, user_id, expires_at, created_at) VALUES ('${plain}', '${user.id}', ${Date.now() + 86400000}, '2026-11-01T00:00:00.000Z')`); // 해시 전환(2026-12-02) 이전 행
   assert.ok(await meUser(plain), 'legacy plaintext token still works once');
   const tokens = sessionRows(user.id).map((r) => r.token);
   assert.ok(tokens.includes(sha256(plain)), 'row upgraded to digest');
@@ -398,6 +398,40 @@ test('totp_disable_restores_direct_login', async () => {
   const off = await api('DELETE', '/api/me/totp', { body: { password, code: await totpCode(secret) }, cookie });
   assert.equal(off.status, 200, await off.clone().text());
   const res = await login(email, password); assert.ok(cookieOf(res));
+});
+
+// 리뷰(2026-12-02) 반영 — 재검토에서 Important 로 올린 4건.
+test('media_get_pdf_inline', async () => {
+  // 책 '본문 미리보기'(BookCheckoutPage)·관리자 PDF iframe 이 쓴다 — attachment 면 다운로드로 바뀐다.
+  const { cookie } = await signup();
+  const up = await upload(cookie, { name: 'doc.pdf', mime: 'application/pdf', folder: 'post-attachments', bytes: new TextEncoder().encode('%PDF-1.4') });
+  const res = await getMedia((await up.json()).key);
+  assert.equal(res.headers.get('content-type'), 'application/pdf');
+  assert.equal(res.headers.get('content-disposition'), null);
+  assert.equal(res.headers.get('x-content-type-options'), 'nosniff');
+});
+test('digest_value_not_accepted_as_token', async () => {
+  // D1 이 새면 sessions.token(다이제스트)이 보인다 — 그 값을 쿠키로 내도 로그인되면 해시 저장이 무의미하다.
+  const { user } = await signup();
+  const [{ token: digest }] = sessionRows(user.id);
+  assert.equal(await meUser(digest), null);
+  assert.equal(sessionRows(user.id).length, 1, 'row not rewritten');
+});
+test('totp_setup_blocked_when_enabled', async () => {
+  const { cookie, email, password } = await signup(); makeAdmin(email);
+  await enrollTotp(cookie, password);
+  const again = await api('POST', '/api/me/totp/setup', { body: { password }, cookie });
+  assert.equal(again.status, 400);
+  const res = await login(email, password); assert.equal((await res.json()).totpRequired, true, 'still enabled');
+});
+test('totp_bruteforce_locked', async () => {
+  const { cookie, email, password } = await signup(); makeAdmin(email);
+  await enrollTotp(cookie, password);
+  const pending = (await (await login(email, password)).json()).pending;
+  for (let i = 0; i < 5; i++) assert.equal((await api('POST', '/api/auth/login/totp', { body: { pending, code: '000000' } })).status, 401);
+  const after = await api('POST', '/api/auth/login/totp', { body: { pending, code: '000000' } });
+  assert.equal(after.status, 401); assert.match((await after.json()).error, /다시 로그인/, 'pending discarded after 5 fails');
+  assert.equal((await login(email, password)).status, 429, 'TOTP fails count toward the login limit');
 });
 
 // ── 실행 ─────────────────────────────────────────────────────────────────────

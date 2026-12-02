@@ -58,6 +58,8 @@ const stamp = () => {
 };
 
 const main = () => {
+  let tmpRoot = null;
+  process.on('SIGINT', () => { if (tmpRoot) rmSync(tmpRoot, { recursive: true, force: true }); process.exit(130); });
   const plain = process.argv.includes('--plain');
   const tag = `d1-${stamp()}`;
   if (plain && !argOf('--out')) { console.error('--plain 에는 --out <경로> 가 필요합니다(평문은 저장소 안에 두지 않는다).'); process.exit(2); }
@@ -67,7 +69,9 @@ const main = () => {
     try { pass = execFileSync('security', ['find-generic-password', '-s', KEYCHAIN_SERVICE, '-w'], { encoding: 'utf8' }).trim(); }
     catch { console.error(`키체인 항목 ${KEYCHAIN_SERVICE} 을 읽지 못했습니다.`); process.exit(2); }
   }
-  const outDir = plain ? argOf('--out') : join(mkdtempSync(join(tmpdir(), 'bgnj-d1-')), tag);
+  if (!plain) tmpRoot = mkdtempSync(join(tmpdir(), 'bgnj-d1-'));
+  const outDir = plain ? argOf('--out') : join(tmpRoot, tag);
+  try {
   const only = (argOf('--tables') || '').split(',').map((s) => s.trim()).filter(Boolean);
 
   console.error(`[backup-d1] ${DB} (remote) → ${plain ? outDir : ENC_DIR + '/' + tag + '.tar.gz.enc'}`);
@@ -106,19 +110,27 @@ const main = () => {
     // tar+gzip → AES-256-CBC(PBKDF2 20만회). 암호는 환경변수로만 넘긴다(인자로 주면 ps 에 보인다; stdin 은 tar 스트림이 쓴다). 임시 평문은 항상 지운다.
     const enc = join(ENC_DIR, `${tag}.tar.gz.enc`);
     try {
-      execFileSync('sh', ['-c', `tar -czf - -C "${dirname(outDir)}" "${tag}" | openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass env:BGNJ_BACKUP_PASS -out "${enc}"`],
-        { env: { ...process.env, BGNJ_BACKUP_PASS: pass }, stdio: ['ignore', 'ignore', 'inherit'] });
+      const envp = { ...process.env, BGNJ_BACKUP_PASS: pass };
+      execFileSync('bash', ['-o', 'pipefail', '-c', `tar -czf - -C "${dirname(outDir)}" "${tag}" | openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass env:BGNJ_BACKUP_PASS -out "${enc}"`],
+        { env: envp, stdio: ['ignore', 'ignore', 'inherit'] });
+      // 쓴 것을 바로 풀어 본다 — tar 가 중간에 죽어도 openssl 은 성공으로 끝나기 때문(2026-12-02 리뷰).
+      const listed = execFileSync('bash', ['-o', 'pipefail', '-c', `openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -pass env:BGNJ_BACKUP_PASS -in "${enc}" | tar -tzf - | wc -l`],
+        { env: envp, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] }).trim();
+      if (Number(listed) < tables.length) throw new Error(`암호화 사본 검증 실패: 목록 ${listed}개 < 표 ${tables.length}개`);
       const sha = execFileSync('shasum', ['-a', '256', enc], { encoding: 'utf8' }).slice(0, 64);
       appendFileSync(join(ENC_DIR, 'MANIFEST.tsv'), `${new Date().toISOString()}\t${sha}\t${tables.length - failed} tables ${total} rows\t${statSync(enc).size} bytes\n`);
       where = `${enc} (sha256 ${sha.slice(0, 12)}…)`;
     } finally {
-      rmSync(dirname(outDir), { recursive: true, force: true });
+      rmSync(outDir, { recursive: true, force: true });
     }
   }
   console.error(`\n${failed ? '⚠' : '✅'} ${tables.length - failed}/${tables.length} 테이블 · 총 ${total} 행 → ${where}`);
   if (failed) {
     console.error('실패한 테이블이 있습니다 — _manifest.json 의 error 를 확인하세요.');
     process.exit(1);
+  }
+  } finally {
+    if (tmpRoot) rmSync(tmpRoot, { recursive: true, force: true }); // 어떤 경로로 끝나도 임시 평문은 지운다
   }
 };
 

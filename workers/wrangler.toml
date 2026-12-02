@@ -34,7 +34,7 @@ bucket_name = "banginoja-media"
 # v00.109 — HTTP origin 제거 (보안 audit MEDIUM). HTTPS 만 허용.
 # 옛 http:// 항목은 SSL 미도입 시기 임시 허용이었음 (v00.064~v00.108). 이제 SSL 활성화 후 차단.
 # 만약 SSL 미도입 환경 (예: 로컬 IP 직접 접근) 이면 isLocalDevOrigin 로직이 자동 허용.
-ALLOWED_ORIGINS = "https://bgnj.net,https://www.bgnj.net,https://scoutkorea-jimmy.github.io"
+ALLOWED_ORIGINS = "https://bgnj.net,https://www.bgnj.net"  # github.io 옛 주소는 CNAME 으로 리다이렉트 — 2026-12-02 리뷰로 제거
 # 옛 API 호스트 — 미디어 GET 은 api.bgnj.net 으로 301, 그 밖의 요청은 410. 콤마 구분.
 LEGACY_HOSTS = "banginoja-api.scoutkorea.workers.dev"
 SESSION_TTL_SECONDS = "2592000"
