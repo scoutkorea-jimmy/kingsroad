@@ -1181,16 +1181,24 @@ const handleBookDelete = async (req, env, id) => {
 // ② 파일 타입: 확장자 화이트리스트 (executable / script 차단).
 // ③ 크기 제한: 50MB hard cap (Workers 본체 메모리 한도 고려).
 // ④ 폴더 sanitize: 영숫자 + - + / 만 허용 (path traversal 차단).
-const ALLOWED_UPLOAD_EXTS = new Set([
+// 2026-12-02 보안점검 발견 3 — 클라이언트 file.type 을 믿고 R2 에 저장·서빙했다(.jpg 이름에 text/html → 저장형 XSS).
+//   Content-Type 은 **확장자에서만** 정한다. 업로드 때 저장하고, GET 때도 옛 객체를 위해 다시 계산한다.
+const EXT_CONTENT_TYPES = {
   // 이미지
-  'jpg', 'jpeg', 'png', 'gif', 'webp', 'svg', 'avif',
+  jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif', webp: 'image/webp', svg: 'image/svg+xml', avif: 'image/avif',
   // 문서 / 첨부
-  'pdf', 'txt', 'csv', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'hwp', 'hwpx',
+  pdf: 'application/pdf', txt: 'text/plain; charset=utf-8', csv: 'text/csv; charset=utf-8',
+  doc: 'application/msword', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  xls: 'application/vnd.ms-excel', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  ppt: 'application/vnd.ms-powerpoint', pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  hwp: 'application/x-hwp', hwpx: 'application/vnd.hancom.hwpx',
   // 미디어
-  'mp4', 'webm', 'mp3', 'wav', 'm4a',
+  mp4: 'video/mp4', webm: 'video/webm', mp3: 'audio/mpeg', wav: 'audio/wav', m4a: 'audio/mp4',
   // 압축
-  'zip',
-]);
+  zip: 'application/zip',
+};
+const ALLOWED_UPLOAD_EXTS = new Set(Object.keys(EXT_CONTENT_TYPES));
+const contentTypeFor = (key) => EXT_CONTENT_TYPES[String(key).split('.').pop().toLowerCase()] || 'application/octet-stream';
 const USER_ALLOWED_FOLDERS = new Set([
   'post-images', 'post-attachments',
   'lecture-covers', 'tour-covers',
@@ -1220,11 +1228,13 @@ const handleMediaUpload = async (req, env) => {
     throw new HttpError(400, `지원하지 않는 파일 형식입니다 (.${extRaw || '?'}).`);
   }
   const ext = extRaw;
+  // SVG 는 스크립트를 품을 수 있다 → 관리자 폴더만. 서빙 때도 attachment + 자체 CSP 로 가둔다(handleMediaGet).
+  if (ext === 'svg' && USER_ALLOWED_FOLDERS.has(folder)) {
+    throw new HttpError(400, "SVG 는 관리자 폴더에만 올릴 수 있습니다. PNG·JPG 로 변환해 주세요.");
+  }
   const key = `${folder}/${randomId()}.${ext}`;
-  // 추가 방어: SVG 는 XSS 위험 (script 포함 가능) → contentType 강제 image/svg+xml + 사용자 폴더에선 거부 옵션.
-  // 본 사이클은 일단 허용. 다음 사이클에 SVG 본문 sanitize 추가 검토.
   await env.MEDIA.put(key, await file.arrayBuffer(), {
-    httpMetadata: { contentType: file.type || "application/octet-stream" },
+    httpMetadata: { contentType: contentTypeFor(key) },
   });
   const baseUrl = new URL(req.url).origin;
   return { key, url: `${baseUrl}/api/media/${key}` };
@@ -1235,6 +1245,13 @@ const handleMediaGet = async (req, env, key) => {
   if (!obj) return new Response("Not found", { status: 404 });
   const headers = new Headers();
   obj.writeHttpMetadata(headers);
+  // 저장된 메타가 아니라 확장자로 다시 정한다 — 2026-12-02 이전에 올라간 객체는 클라이언트가 준 타입이 들어 있다.
+  const type = contentTypeFor(key);
+  headers.set("Content-Type", type);
+  headers.set("X-Content-Type-Options", "nosniff");
+  const inlineImage = type.startsWith("image/") && type !== "image/svg+xml";
+  if (!inlineImage) headers.set("Content-Disposition", "attachment");
+  if (type === "image/svg+xml") headers.set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'");
   headers.set("Cache-Control", "public, max-age=86400");
   headers.set("ETag", obj.httpEtag);
   return new Response(obj.body, { headers });

@@ -115,6 +115,11 @@ const upload = (cookie, { name, mime = 'application/octet-stream', bytes = new U
   fd.append('folder', folder);
   return api('POST', '/api/media/upload', { body: fd, cookie });
 };
+const r2put = (key, bytes, contentType) => {
+  const tmp = path.join(STATE, 'r2-tmp.bin'); fs.writeFileSync(tmp, bytes);
+  const r = wrangler(['r2', 'object', 'put', `banginoja-media/${key}`, '--file', tmp, '--content-type', contentType, '--local', '--persist-to', STATE]);
+  if (r.status !== 0) throw new Error('r2 local put: ' + (r.stderr || r.stdout).slice(-400));
+};
 
 // ── 테스트 목록 ──────────────────────────────────────────────────────────────
 const tests = [];
@@ -183,6 +188,51 @@ test('ipv6_bucket_64', async () => {
   // 이메일을 매번 바꿔 IP 조건만 남긴다 — 같은 /64 의 서로 다른 주소 5회 → 6회째 429 여야 /64 묶음이 증명된다.
   for (let i = 0; i < 5; i++) assert.equal((await failLogin(`v6-${i}@test.local`, `2001:db8:1:2:aaaa::${i + 1}`)).status, 401);
   assert.equal((await failLogin('v6-x@test.local', '2001:db8:1:2:bbbb::9')).status, 429);
+});
+
+// B4 — 업로드 Content-Type 은 확장자로 고정, 미디어 응답은 nosniff·비이미지 attachment, SVG 는 관리자 폴더만(발견 3).
+const getMedia = async (key) => api('GET', `/api/media/${key}`, { origin: null });
+test('upload_fake_mime_stored_as_ext_type', async () => {
+  const { cookie } = await signup();
+  const up = await upload(cookie, { name: 'a.jpg', mime: 'text/html', bytes: new TextEncoder().encode('<script>1</script>') });
+  assert.equal(up.status, 200, await up.clone().text());
+  const res = await getMedia((await up.json()).key);
+  assert.equal(res.headers.get('content-type'), 'image/jpeg');
+  assert.equal(res.headers.get('x-content-type-options'), 'nosniff');
+});
+test('upload_svg_user_folder_400', async () => {
+  const { cookie } = await signup();
+  const up = await upload(cookie, { name: 'a.svg', mime: 'image/svg+xml', folder: 'post-images' });
+  assert.equal(up.status, 400);
+});
+test('upload_svg_admin_folder_ok', async () => {
+  const { cookie, email } = await signup(); makeAdmin(email);
+  const up = await upload(cookie, { name: 'logo.svg', mime: 'image/svg+xml', folder: 'site', bytes: new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg"/>') });
+  assert.equal(up.status, 200, await up.clone().text());
+  const res = await getMedia((await up.json()).key);
+  assert.equal(res.headers.get('content-type'), 'image/svg+xml');
+  assert.ok(res.headers.get('content-disposition')?.startsWith('attachment'), 'svg attachment');
+  assert.equal(res.headers.get('content-security-policy'), "default-src 'none'; style-src 'unsafe-inline'");
+});
+test('media_get_nonimage_attachment', async () => {
+  const { cookie } = await signup();
+  const up = await upload(cookie, { name: 'doc.pdf', mime: 'application/pdf', folder: 'post-attachments', bytes: new TextEncoder().encode('%PDF-1.4') });
+  assert.equal(up.status, 200, await up.clone().text());
+  const res = await getMedia((await up.json()).key);
+  assert.equal(res.headers.get('content-type'), 'application/pdf');
+  assert.ok(res.headers.get('content-disposition')?.startsWith('attachment'), 'pdf attachment');
+});
+test('media_get_image_inline', async () => {
+  const { cookie } = await signup();
+  const up = await upload(cookie, { name: 'p.png', mime: 'image/png' });
+  const res = await getMedia((await up.json()).key);
+  assert.equal(res.headers.get('content-disposition'), null);
+});
+test('media_get_headers_force_by_ext', async () => {
+  r2put('post-images/legacy.png', new TextEncoder().encode('<html>x</html>'), 'text/html');
+  const res = await getMedia('post-images/legacy.png');
+  assert.equal(res.status, 200);
+  assert.equal(res.headers.get('content-type'), 'image/png');
 });
 
 // ── 실행 ─────────────────────────────────────────────────────────────────────

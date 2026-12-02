@@ -33,7 +33,7 @@ const USER_ALLOWED_FOLDERS = new Set([
 (예: `hero-bg`, `og-images`, `logos`, `favicons`, `book-covers`, `recommendations`).
 
 기타 제한: 최대 50MB · 확장자 화이트리스트 · 폴더명 sanitize (path traversal 차단).
-SVG 는 XSS 위험이 있어 현재 허용 중이나 본문 sanitize 는 미적용 — 사용자 업로드 경로에는 피합니다.
+SVG 는 스크립트를 품을 수 있어 **관리자 폴더에만** 업로드할 수 있습니다(2026-12-02, v00.320.004). 서빙 시 Content-Type 은 확장자로 고정하고 `nosniff`·비이미지 `Content-Disposition: attachment`·SVG 자체 CSP 를 붙입니다. 클라이언트 `file.type` 은 믿지 않습니다.
 
 ---
 
